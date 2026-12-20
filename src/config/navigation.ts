@@ -1,0 +1,127 @@
+import {
+  Activity,
+  BookOpen,
+  FileText,
+  FolderOpen,
+  HelpCircle,
+  LayoutDashboard,
+  Layers,
+  MessageSquare,
+  ScanText,
+  Tags,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import type { UserRole } from '@/types/auth';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  roles: UserRole[];
+  badge?: 'inbox';
+}
+
+export interface NavSection {
+  id: string;
+  title?: string;
+  items: NavItem[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    id: 'workspace',
+    items: [
+      {
+        id: 'dashboard',
+        label: 'Tổng quan',
+        to: '/dashboard',
+        icon: LayoutDashboard,
+        roles: ['ADMIN', 'TEACHER', 'STUDENT'],
+      },
+      {
+        id: 'exams',
+        label: 'Đề thi',
+        to: '/exams',
+        icon: FileText,
+        roles: ['ADMIN', 'TEACHER', 'STUDENT'],
+      },
+    ],
+  },
+  {
+    id: 'authoring',
+    title: 'Biên soạn',
+    items: [
+      {
+        id: 'questions',
+        label: 'Câu hỏi',
+        to: '/questions',
+        icon: HelpCircle,
+        roles: ['ADMIN', 'TEACHER'],
+      },
+      {
+        id: 'question-groups',
+        label: 'Nhóm câu hỏi',
+        to: '/question-groups',
+        icon: Layers,
+        roles: ['ADMIN', 'TEACHER'],
+      },
+      {
+        id: 'inbox',
+        label: 'Hộp thư',
+        to: '/inbox',
+        icon: MessageSquare,
+        roles: ['ADMIN', 'TEACHER'],
+        badge: 'inbox',
+      },
+      {
+        id: 'files',
+        label: 'Tệp tin',
+        to: '/files',
+        icon: FolderOpen,
+        roles: ['ADMIN', 'TEACHER'],
+      },
+    ],
+  },
+  {
+    id: 'admin',
+    title: 'Hệ thống',
+    items: [
+      {
+        id: 'ocr',
+        label: 'OCR PDF',
+        to: '/ocr',
+        icon: ScanText,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'topics',
+        label: 'Topic',
+        to: '/admin/topics',
+        icon: Tags,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'users',
+        label: 'Người dùng',
+        to: '/admin/users',
+        icon: Users,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'outbox',
+        label: 'Outbox',
+        to: '/admin/outbox',
+        icon: Activity,
+        roles: ['ADMIN'],
+      },
+    ],
+  },
+];
+
+export const ROLE_HOME_ICON: Record<UserRole, LucideIcon> = {
+  ADMIN: LayoutDashboard,
+  TEACHER: BookOpen,
+  STUDENT: FileText,
+};

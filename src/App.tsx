@@ -1,0 +1,117 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from '@/components/layout/AppShell';
+import { AuthGuard } from '@/components/routing/AuthGuard';
+import { RoleGuard } from '@/components/routing/RoleGuard';
+import { OutboxPage } from '@/pages/admin/OutboxPage';
+import { TopicsPage } from '@/pages/admin/TopicsPage';
+import { UsersPage } from '@/pages/admin/UsersPage';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { NotFoundPage } from '@/pages/common/NotFoundPage';
+import { DashboardPage } from '@/pages/dashboard/DashboardPage';
+import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
+import { ExamsPage } from '@/pages/exams/ExamsPage';
+import { FilesPage } from '@/pages/files/FilesPage';
+import { InboxPage } from '@/pages/inbox/InboxPage';
+import { OcrPage } from '@/pages/ocr/OcrPage';
+import { ProfilePage } from '@/pages/profile/ProfilePage';
+import { QuestionGroupDetailPage } from '@/pages/question-groups/QuestionGroupDetailPage';
+import { QuestionGroupsPage } from '@/pages/question-groups/QuestionGroupsPage';
+import { QuestionsPage } from '@/pages/questions/QuestionsPage';
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      <Route element={<AuthGuard />}>
+        <Route element={<AppShell />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/exams" element={<ExamsPage />} />
+          <Route path="/exams/:id" element={<ExamDetailPage />} />
+
+          <Route
+            path="/questions"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <QuestionsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/question-groups"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <QuestionGroupsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/question-groups/:id"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <QuestionGroupDetailPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/ocr"
+            element={
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <OcrPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/inbox"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <InboxPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/files"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <FilesPage />
+              </RoleGuard>
+            }
+          />
+
+          <Route
+            path="/admin/topics"
+            element={
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <TopicsPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <UsersPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/admin/outbox"
+            element={
+              <RoleGuard allowedRoles={['ADMIN']}>
+                <OutboxPage />
+              </RoleGuard>
+            }
+          />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
+
+export default App;
