@@ -7,7 +7,11 @@ import { TopicsPage } from '@/pages/admin/TopicsPage';
 import { UsersPage } from '@/pages/admin/UsersPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ClassroomDetailPage } from '@/pages/classrooms/ClassroomDetailPage';
+import { ClassroomsPage } from '@/pages/classrooms/ClassroomsPage';
 import { NotFoundPage } from '@/pages/common/NotFoundPage';
+import { CourseDetailPage } from '@/pages/courses/CourseDetailPage';
+import { LessonDetailPage } from '@/pages/courses/LessonDetailPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { ExamMatricesPage } from '@/pages/exam-matrices/ExamMatricesPage';
 import { ExamMatrixBuilderPage } from '@/pages/exam-matrices/ExamMatrixBuilderPage';
@@ -32,6 +36,10 @@ export function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/classrooms" element={<ClassroomsPage />} />
+          <Route path="/classrooms/:id" element={<ClassroomDetailPage />} />
+          <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="/lessons/:lessonId" element={<LessonDetailPage />} />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:id" element={<ExamDetailPage />} />
 

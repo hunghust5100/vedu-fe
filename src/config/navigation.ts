@@ -3,6 +3,7 @@ import {
   BookOpen,
   FileText,
   FolderOpen,
+  GraduationCap,
   Grid3x3,
   HelpCircle,
   LayoutDashboard,
@@ -39,6 +40,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Tổng quan',
         to: '/dashboard',
         icon: LayoutDashboard,
+        roles: ['ADMIN', 'TEACHER', 'STUDENT'],
+      },
+      {
+        id: 'classrooms',
+        label: 'Lớp học',
+        to: '/classrooms',
+        icon: GraduationCap,
         roles: ['ADMIN', 'TEACHER', 'STUDENT'],
       },
       {
