@@ -12,7 +12,9 @@ export type FileCategory =
   | 'MEDIA_IMAGE'
   | 'MEDIA_AUDIO'
   | 'MEDIA_VIDEO'
-  | 'COMMENT_ATTACHMENT';
+  | 'COMMENT_ATTACHMENT'
+  | 'LESSON_MATERIAL'
+  | 'SUBMISSION_ATTACHMENT';
 
 export type FileVisibility = 'PRIVATE' | 'PUBLIC';
 export type FileStatus = 'PENDING_UPLOAD' | 'ACTIVE' | 'DELETED';
@@ -138,6 +140,14 @@ export const filesApi = {
       { params: compactParams({ inline, ttlSeconds }) },
     );
     return res.data.data;
+  },
+
+  async downloadFile(fileId: string, inline = false): Promise<Blob> {
+    const res = await http.get<Blob>(`/files/${fileId}/download`, {
+      params: { inline },
+      responseType: 'blob',
+    });
+    return res.data;
   },
 
   async deleteFile(fileId: string): Promise<void> {

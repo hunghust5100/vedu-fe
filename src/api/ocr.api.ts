@@ -3,7 +3,9 @@ import { compactParams } from '@/lib/params';
 import type { ApiResponse, PageResponse } from '@/types/api';
 import type { ExamFullResponse } from '@/types/exam';
 import type {
-  AiServiceConfigResponse,
+  AiCatalogOptionResponse,
+  AiCatalogServiceResponse,
+  AiServiceJobLogResponse,
   CreateOcrJobRequest,
   ImportOcrExamRequest,
   OcrJobResponse,
@@ -24,10 +26,13 @@ export interface OcrJobSearchParams {
 }
 
 export const ocrApi = {
-  async listConfigs(activeOnly = true): Promise<AiServiceConfigResponse[]> {
-    const res = await http.get<ApiResponse<AiServiceConfigResponse[]>>('/ocr/configs', {
-      params: { activeOnly },
-    });
+  async getCatalog(): Promise<AiCatalogServiceResponse> {
+    const res = await http.get<ApiResponse<AiCatalogServiceResponse>>('/ocr/catalog');
+    return res.data.data;
+  },
+
+  async listConfigs(): Promise<AiCatalogOptionResponse[]> {
+    const res = await http.get<ApiResponse<AiCatalogOptionResponse[]>>('/ocr/configs');
     return res.data.data;
   },
 
@@ -40,8 +45,6 @@ export const ocrApi = {
     file: File,
     params?: {
       configCode?: string;
-      model?: string;
-      thinking?: string;
       sync?: boolean;
       autoImport?: boolean;
     },
@@ -64,6 +67,13 @@ export const ocrApi = {
 
   async getJob(id: string): Promise<OcrJobResponse> {
     const res = await http.get<ApiResponse<OcrJobResponse>>(`/ocr/jobs/${id}`);
+    return res.data.data;
+  },
+
+  async getJobLogs(id: string, limit?: number): Promise<AiServiceJobLogResponse[]> {
+    const res = await http.get<ApiResponse<AiServiceJobLogResponse[]>>(`/ocr/jobs/${id}/logs`, {
+      params: compactParams({ limit }),
+    });
     return res.data.data;
   },
 

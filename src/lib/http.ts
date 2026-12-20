@@ -72,6 +72,38 @@ export function extractFieldErrors(
   return result;
 }
 
+const ERROR_CODE_MESSAGES: Record<string, string> = {
+  AUTH_INVALID_CREDENTIALS: 'Sai tài khoản hoặc mật khẩu',
+  AUTH_ACCOUNT_TEMPORARILY_LOCKED:
+    'Tài khoản bị khóa tạm 30 phút do nhập sai quá 5 lần',
+  AUTH_ACCOUNT_LOCKED: 'Tài khoản đã bị khóa',
+  AUTH_ACCOUNT_DISABLED: 'Tài khoản hiện không hoạt động',
+  FORBIDDEN: 'Không có quyền thực hiện thao tác',
+  CONFLICT: 'Dữ liệu đã thay đổi bởi thao tác khác, vui lòng tải lại',
+  DATA_INTEGRITY_VIOLATION: 'Dữ liệu bị trùng hoặc vi phạm ràng buộc hệ thống',
+  FILE_TOO_LARGE: 'Dung lượng tệp vượt quá giới hạn cho phép',
+  FILE_UNSUPPORTED_TYPE: 'Định dạng tệp không được hỗ trợ',
+  FILE_CATEGORY_NOT_ALLOWED: 'Bạn không có quyền tải tệp thuộc phân loại này',
+  EXAM_IN_USE: 'Đề thi đang được sử dụng trong khóa học hoặc kỳ thi',
+  EXAM_MATRIX_INSUFFICIENT_QUESTIONS:
+    'Ngân hàng câu hỏi không đủ số lượng đáp ứng ma trận',
+  CLASSROOM_JOIN_CODE_INVALID: 'Mã tham gia lớp không hợp lệ hoặc đã tắt',
+  CLASSROOM_FULL: 'Lớp học đã đủ sĩ số tối đa',
+  CLASSROOM_IN_USE: 'Không thể xóa lớp học khi vẫn còn khóa học bên trong',
+  CLASSROOM_MEMBER_ALREADY_EXISTS:
+    'Người dùng đã là thành viên hoặc đang chờ duyệt trong lớp',
+  LESSON_LOCKED: 'Bài học chưa mở khóa, vui lòng hoàn thành điều kiện trước đó',
+  EXAM_SESSION_NOT_OPEN: 'Kỳ thi chưa đến giờ mở đề',
+  EXAM_SESSION_CLOSED: 'Kỳ thi đã kết thúc nhận bài',
+  EXAM_SESSION_PASSWORD_INVALID: 'Mật khẩu phòng thi không chính xác',
+  EXAM_SESSION_MAX_ATTEMPTS_REACHED: 'Bạn đã hết lượt làm bài cho kỳ thi này',
+  EXAM_SESSION_IN_USE: 'Không thể xóa kỳ thi đang được gắn hoặc đã có bài làm',
+  ATTEMPT_EXPIRED: 'Đã hết thời gian làm bài',
+  ATTEMPT_CHECK_NOT_ALLOWED: 'Lượt làm này không cho phép kiểm tra tức thì',
+  GRADING_RESULT_HIDDEN: 'Kết quả kỳ thi hiện chưa được công bố',
+  GRADING_INVALID_SCORE: 'Điểm chấm nằm ngoài phạm vi hợp lệ hoặc lệch rubric',
+};
+
 export function toAppApiError(error: unknown): AppApiError {
   if (error instanceof AppApiError) {
     return error;
@@ -90,17 +122,11 @@ export function toAppApiError(error: unknown): AppApiError {
     const { status, data } = axiosErr.response;
     const code = data?.code || 'INTERNAL_ERROR';
     const fieldErrors = extractFieldErrors(data?.errors);
-    let message = data?.message || 'Yêu cầu thất bại';
-
-    if (code === 'AUTH_INVALID_CREDENTIALS') {
-      message = 'Sai tài khoản hoặc mật khẩu';
-    } else if (code === 'AUTH_ACCOUNT_TEMPORARILY_LOCKED') {
-      message = 'Tài khoản bị khóa tạm 30 phút do nhập sai quá 5 lần';
-    } else if (code === 'AUTH_ACCOUNT_LOCKED') {
-      message = 'Tài khoản đã bị khóa';
-    } else if (code === 'FORBIDDEN' || status === 403) {
-      message = 'Không có quyền thực hiện thao tác';
-    }
+    const mappedMessage = ERROR_CODE_MESSAGES[code];
+    const message =
+      mappedMessage ||
+      (status === 403 ? ERROR_CODE_MESSAGES.FORBIDDEN : data?.message) ||
+      'Yêu cầu thất bại';
 
     return new AppApiError(message, status, code, fieldErrors);
   }

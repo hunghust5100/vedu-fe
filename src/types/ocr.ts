@@ -2,17 +2,39 @@ import type { ContentVisibility } from './content';
 
 export type OcrJobStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 
-export interface AiServiceConfigResponse {
-  id: string;
-  service_code: string;
+export interface AiCatalogOptionResponse {
   code: string;
   name: string;
-  pipeline_type: string;
-  model: string | null;
-  default_thinking: string | null;
+  description: string | null;
+  tier: string | null;
   is_default: boolean | null;
-  is_active: boolean | null;
-  config: Record<string, unknown> | null;
+  display_order: number | null;
+}
+
+export interface AiCatalogServiceResponse {
+  service_code: string;
+  name: string;
+  description: string | null;
+  supports_sync: boolean | null;
+  supports_async: boolean | null;
+  input_modes: string[] | null;
+  default_option_code: string | null;
+  options: AiCatalogOptionResponse[];
+}
+
+export interface AiServiceJobLogResponse {
+  id: number;
+  job_id: string;
+  step: string;
+  status: string;
+  attempt: number | null;
+  duration_ms: number | null;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  credits: number | null;
+  cost_usd: number | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export interface OcrJobSummaryResponse {
@@ -70,9 +92,6 @@ export interface OcrJobResponse {
 export interface CreateOcrJobRequest {
   sourceFileId: string;
   configCode?: string | null;
-  model?: string | null;
-  thinking?: string | null;
-  extraConfig?: Record<string, unknown> | null;
   sync?: boolean;
   autoImport?: boolean;
 }

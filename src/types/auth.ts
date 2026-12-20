@@ -1,6 +1,11 @@
 export type UserRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
 
-export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED';
+export type UserStatus =
+  | 'ACTIVE'
+  | 'INACTIVE'
+  | 'LOCKED'
+  | 'PENDING_VERIFICATION'
+  | 'DELETED';
 
 export interface UserResponse {
   id: string;

@@ -60,7 +60,7 @@ export function App() {
           <Route
             path="/ocr"
             element={
-              <RoleGuard allowedRoles={['ADMIN']}>
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
                 <OcrPage />
               </RoleGuard>
             }

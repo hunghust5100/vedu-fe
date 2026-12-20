@@ -25,6 +25,8 @@ export function formatStatusLabel(status?: UserStatus | string | null): string {
       return 'Tạm ngưng';
     case 'LOCKED':
       return 'Đã khóa';
+    case 'PENDING_VERIFICATION':
+      return 'Chờ xác minh';
     case 'DRAFT':
       return 'Bản nháp';
     case 'PUBLISHED':
@@ -53,6 +55,33 @@ export function formatStatusLabel(status?: UserStatus | string | null): string {
       return 'Đã xóa';
     case 'HIDDEN':
       return 'Đã ẩn';
+    case 'REJECTED':
+      return 'Đã từ chối';
+    case 'REMOVED':
+      return 'Đã gỡ';
+    case 'CLOSED':
+      return 'Đã đóng';
+    case 'IN_PROGRESS':
+      return 'Đang làm';
+    case 'SUBMITTED':
+      return 'Đã nộp';
+    case 'AUTO_GRADED':
+      return 'Đã tự chấm';
+    case 'PENDING_MANUAL_GRADING':
+    case 'PENDING_MANUAL':
+      return 'Chờ chấm tự luận';
+    case 'GRADED':
+      return 'Đã chấm';
+    case 'MANUALLY_GRADED':
+      return 'Đã chấm tay';
+    case 'UNGRADED':
+      return 'Chưa chấm';
+    case 'COMPLETED':
+      return 'Hoàn thành';
+    case 'NOT_STARTED':
+      return 'Chưa bắt đầu';
+    case 'CANCELLED':
+      return 'Đã hủy';
     default:
       return status ?? '—';
   }
@@ -159,6 +188,10 @@ export function formatFileCategory(category?: string | null): string {
       return 'Tài liệu';
     case 'EXPORT_FILE':
       return 'Tệp xuất';
+    case 'LESSON_MATERIAL':
+      return 'Tài liệu bài học';
+    case 'SUBMISSION_ATTACHMENT':
+      return 'Tệp bài làm';
     default:
       return category ?? '—';
   }

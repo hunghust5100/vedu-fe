@@ -34,9 +34,11 @@ import {
   formatStatusLabel,
 } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
+import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import type { ContentVisibility } from '@/types/content';
 import type {
+  AiServiceJobLogResponse,
   OcrJobResponse,
   OcrJobStatus,
   OcrJobSummaryResponse,
@@ -58,13 +60,13 @@ function ocrTone(status: OcrJobStatus): BadgeTone {
 export function OcrPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = user?.role === 'ADMIN';
 
   const [sourceMode, setSourceMode] = useState<'upload' | 'existing'>('upload');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [sourceFileId, setSourceFileId] = useState('');
   const [configCode, setConfigCode] = useState('');
-  const [modelOverride, setModelOverride] = useState('');
-  const [thinking, setThinking] = useState('');
   const [autoImport, setAutoImport] = useState(true);
   const [syncMode, setSyncMode] = useState(false);
   const [submittingJob, setSubmittingJob] = useState(false);
@@ -77,6 +79,8 @@ export function OcrPage() {
   // Detail drawer
   const [selectedJob, setSelectedJob] = useState<OcrJobResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [jobLogs, setJobLogs] = useState<AiServiceJobLogResponse[] | null>(null);
+  const [loadingLogs, setLoadingLogs] = useState(false);
   const [importTitle, setImportTitle] = useState('');
   const [importSubject, setImportSubject] = useState('');
   const [importGrade, setImportGrade] = useState('');
@@ -89,10 +93,11 @@ export function OcrPage() {
     useState<OcrJobSummaryResponse | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
-  const configsQuery = useQuery({
-    queryKey: ['ocr', 'configs'],
-    queryFn: () => ocrApi.listConfigs(true),
+  const catalogQuery = useQuery({
+    queryKey: ['ocr', 'catalog'],
+    queryFn: () => ocrApi.getCatalog(),
   });
+  const catalogOptions = catalogQuery.data?.options ?? [];
 
   const existingPdfsQuery = useQuery({
     queryKey: ['files', 'ocr-pdfs'],
@@ -127,7 +132,9 @@ export function OcrPage() {
   });
 
   const defaultCfg =
-    configsQuery.data?.find((c) => c.is_default) ?? configsQuery.data?.[0];
+    catalogOptions.find(
+      (c) => c.code === catalogQuery.data?.default_option_code || c.is_default,
+    ) ?? catalogOptions[0];
 
   const handleSubmitOcr = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,8 +149,6 @@ export function OcrPage() {
         }
         job = await ocrApi.uploadAndSubmitJob(pdfFile, {
           configCode: configCode || undefined,
-          model: modelOverride.trim() || undefined,
-          thinking: thinking.trim() || undefined,
           sync: syncMode,
           autoImport,
         });
@@ -157,8 +162,6 @@ export function OcrPage() {
         job = await ocrApi.submitJob({
           sourceFileId,
           configCode: configCode || undefined,
-          model: modelOverride.trim() || undefined,
-          thinking: thinking.trim() || undefined,
           sync: syncMode,
           autoImport,
         });
@@ -178,8 +181,23 @@ export function OcrPage() {
     }
   };
 
+  const loadJobLogs = async (jobId: string) => {
+    if (!isAdmin) return;
+    setLoadingLogs(true);
+    try {
+      const logs = await ocrApi.getJobLogs(jobId, 100);
+      setJobLogs(logs);
+    } catch (err) {
+      toast.error(toAppApiError(err).message);
+      setJobLogs([]);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
   const openDetail = async (jobId: string) => {
     setLoadingDetail(true);
+    setJobLogs(null);
     try {
       const detail = await ocrApi.getJob(jobId);
       setSelectedJob(detail);
@@ -325,44 +343,38 @@ export function OcrPage() {
               </div>
             )}
 
-            <Select
-              label="Cấu hình AI"
-              value={configCode}
-              onChange={(e) => setConfigCode(e.target.value)}
-            >
-              <option value="">
-                {defaultCfg
-                  ? `Mặc định (${defaultCfg.name})`
-                  : 'Mặc định (AI Service)'}
-              </option>
-              {(configsQuery.data ?? []).map((cfg) => (
-                <option key={cfg.id} value={cfg.code}>
-                  {cfg.name} ({cfg.code})
+            <div className="lg:col-span-2">
+              <Select
+                label="Chế độ OCR"
+                value={configCode}
+                onChange={(e) => setConfigCode(e.target.value)}
+              >
+                <option value="">
+                  {defaultCfg
+                    ? `Mặc định (${defaultCfg.name})`
+                    : 'Mặc định (AI Service)'}
                 </option>
-              ))}
-            </Select>
-
-            <Input
-              label="Model (tùy chọn)"
-              value={modelOverride}
-              onChange={(e) => setModelOverride(e.target.value)}
-              placeholder="gemini-2.5-pro"
-            />
+                {catalogOptions.map((cfg) => (
+                  <option key={cfg.code} value={cfg.code}>
+                    {cfg.name}
+                    {cfg.tier ? ` · ${cfg.tier}` : ''} ({cfg.code})
+                  </option>
+                ))}
+              </Select>
+              {(() => {
+                const activeOpt =
+                  catalogOptions.find((c) => c.code === configCode) ?? defaultCfg;
+                return activeOpt?.description ? (
+                  <p className="mt-1 text-[11px] text-[#5F6368]">
+                    {activeOpt.description}
+                  </p>
+                ) : null;
+              })()}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
-              <div className="w-40">
-                <Select
-                  value={thinking}
-                  onChange={(e) => setThinking(e.target.value)}
-                >
-                  <option value="">Thinking mặc định</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </Select>
-              </div>
               <label className="inline-flex items-center gap-2 text-[13px] text-[#202124]">
                 <input
                   type="checkbox"
@@ -436,7 +448,7 @@ export function OcrPage() {
               <TableHead>
                 <tr>
                   <TableHeaderCell>Tệp PDF</TableHeaderCell>
-                  <TableHeaderCell>Cấu hình / Model</TableHeaderCell>
+                  <TableHeaderCell>{isAdmin ? 'Cấu hình / Model' : 'Chế độ OCR'}</TableHeaderCell>
                   <TableHeaderCell>Trạng thái</TableHeaderCell>
                   <TableHeaderCell>Thời gian / Tokens</TableHeaderCell>
                   <TableHeaderCell>Đề thi</TableHeaderCell>
@@ -461,9 +473,11 @@ export function OcrPage() {
                       <div className="text-[13px] font-medium">
                         {job.configCode || '—'}
                       </div>
-                      <div className="font-mono text-[11px] text-[#5F6368]">
-                        {job.model || job.pipelineType || '—'}
-                      </div>
+                      {isAdmin && (
+                        <div className="font-mono text-[11px] text-[#5F6368]">
+                          {job.model || job.pipelineType || '—'}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge tone={ocrTone(job.status)}>
@@ -658,6 +672,69 @@ export function OcrPage() {
                     Mở đề thi
                   </Button>
                 </div>
+              )}
+
+              {isAdmin && (
+                <Card>
+                  <CardHeader
+                    title="Nhật ký xử lý AI"
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={loadingLogs}
+                        icon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                        onClick={() => loadJobLogs(selectedJob.id)}
+                      >
+                        {jobLogs === null ? 'Tải nhật ký' : 'Làm mới'}
+                      </Button>
+                    }
+                  />
+                  {jobLogs !== null && (
+                    jobLogs.length === 0 ? (
+                      <div className="p-4 text-[13px] text-[#5F6368]">
+                        Chưa có nhật ký xử lý từ AI Service.
+                      </div>
+                    ) : (
+                      <TableContainer>
+                        <TableHead>
+                          <tr>
+                            <TableHeaderCell>Bước</TableHeaderCell>
+                            <TableHeaderCell>Trạng thái</TableHeaderCell>
+                            <TableHeaderCell>Lần thử</TableHeaderCell>
+                            <TableHeaderCell>Thời lượng</TableHeaderCell>
+                            <TableHeaderCell>Tokens</TableHeaderCell>
+                            <TableHeaderCell>Thời điểm</TableHeaderCell>
+                          </tr>
+                        </TableHead>
+                        <tbody>
+                          {jobLogs.map((log) => (
+                            <TableRow key={log.id}>
+                              <TableCell className="font-mono text-[12px]">{log.step}</TableCell>
+                              <TableCell>
+                                <Badge tone={log.status === 'FAILED' ? 'danger' : 'neutral'}>
+                                  {log.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="tabular-nums text-[12px]">
+                                {log.attempt ?? 1}
+                              </TableCell>
+                              <TableCell className="tabular-nums text-[12px]">
+                                {formatDurationMs(log.duration_ms)}
+                              </TableCell>
+                              <TableCell className="tabular-nums text-[12px]">
+                                {log.tokens_in ?? 0} / {log.tokens_out ?? 0}
+                              </TableCell>
+                              <TableCell className="text-[12px] text-[#5F6368] whitespace-nowrap">
+                                {formatDateTime(log.created_at)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </tbody>
+                      </TableContainer>
+                    )
+                  )}
+                </Card>
               )}
 
               <div>

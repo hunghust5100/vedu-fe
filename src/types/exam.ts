@@ -66,6 +66,7 @@ export interface ExamDetailResponse {
   closing: ContentBlock[] | null;
   sourceFileId: string | null;
   sourcePages: number | null;
+  sourceMatrixId: string | null;
   hasAnswers: boolean;
   hasSolutions: boolean;
   status: ExamStatus;
@@ -117,6 +118,7 @@ export interface ExamFullResponse {
   closing: ContentBlock[] | null;
   sourceFileId: string | null;
   sourcePages: number | null;
+  sourceMatrixId: string | null;
   hasAnswers: boolean;
   hasSolutions: boolean;
   status: ExamStatus;

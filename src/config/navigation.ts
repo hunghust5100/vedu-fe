@@ -68,6 +68,13 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ['ADMIN', 'TEACHER'],
       },
       {
+        id: 'ocr',
+        label: 'OCR PDF',
+        to: '/ocr',
+        icon: ScanText,
+        roles: ['ADMIN', 'TEACHER'],
+      },
+      {
         id: 'inbox',
         label: 'Hộp thư',
         to: '/inbox',
@@ -88,13 +95,6 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'admin',
     title: 'Hệ thống',
     items: [
-      {
-        id: 'ocr',
-        label: 'OCR PDF',
-        to: '/ocr',
-        icon: ScanText,
-        roles: ['ADMIN'],
-      },
       {
         id: 'topics',
         label: 'Topic',

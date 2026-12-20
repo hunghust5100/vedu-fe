@@ -194,6 +194,8 @@ export function FilesPage() {
             <option value="COMMENT_ATTACHMENT">Ảnh bình luận</option>
             <option value="USER_AVATAR">Ảnh đại diện</option>
             <option value="ATTACHMENT">Tài liệu</option>
+            <option value="LESSON_MATERIAL">Tài liệu bài học</option>
+            <option value="SUBMISSION_ATTACHMENT">Tệp bài làm</option>
           </Select>
           <Select
             value={visibilityFilter}
@@ -381,6 +383,7 @@ export function FilesPage() {
               <option value="MEDIA_VIDEO">Video</option>
               <option value="EXAM_DOCUMENT">PDF Đề thi</option>
               <option value="ATTACHMENT">Tài liệu</option>
+              <option value="LESSON_MATERIAL">Tài liệu bài học</option>
               <option value="USER_AVATAR">Ảnh đại diện</option>
             </Select>
 

@@ -299,42 +299,6 @@ export function DashboardPage() {
           </TableContainer>
         )}
       </Card>
-
-      <Card>
-        <CardHeader title="Thông báo hành vi" />
-        <div className="p-4 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              toast.success('Đã lưu thay đổi', { actionLabel: 'Hoàn tác', onAction: () => toast.info('Đã hoàn tác') })
-            }
-          >
-            Thành công
-          </Button>
-          <Button
-            size="sm"
-            variant="soft"
-            onClick={() => toast.info('Đã đồng bộ cấu hình AI')}
-          >
-            Thông báo
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => toast.warning('Phiên làm việc sắp hết hạn')}
-          >
-            Cảnh báo
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => toast.error('Không thể xóa topic đang dùng')}
-          >
-            Lỗi
-          </Button>
-        </div>
-      </Card>
     </div>
   );
 }
