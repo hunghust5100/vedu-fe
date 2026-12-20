@@ -9,6 +9,8 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { NotFoundPage } from '@/pages/common/NotFoundPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
+import { ExamMatricesPage } from '@/pages/exam-matrices/ExamMatricesPage';
+import { ExamMatrixBuilderPage } from '@/pages/exam-matrices/ExamMatrixBuilderPage';
 import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
 import { ExamsPage } from '@/pages/exams/ExamsPage';
 import { FilesPage } from '@/pages/files/FilesPage';
@@ -54,6 +56,30 @@ export function App() {
             element={
               <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
                 <QuestionGroupDetailPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/exam-matrices"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <ExamMatricesPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/exam-matrices/new"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <ExamMatrixBuilderPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/exam-matrices/:id"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <ExamMatrixBuilderPage />
               </RoleGuard>
             }
           />

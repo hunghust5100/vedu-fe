@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Copy,
   Eye,
+  Grid3x3,
   Pencil,
   Plus,
   Save,
@@ -644,6 +645,17 @@ export function ExamDetailPage() {
             {formatStatusLabel(exam.status)}
           </Badge>
           <Badge tone="neutral">{formatVisibilityLabel(exam.visibility)}</Badge>
+          {exam.sourceMatrixId &&
+            (user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Grid3x3 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                onClick={() => navigate(`/exam-matrices/${exam.sourceMatrixId}`)}
+              >
+                Từ ma trận
+              </Button>
+            )}
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">

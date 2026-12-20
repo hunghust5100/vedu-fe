@@ -3,6 +3,7 @@ import {
   BookOpen,
   FileText,
   FolderOpen,
+  Grid3x3,
   HelpCircle,
   LayoutDashboard,
   Layers,
@@ -65,6 +66,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Nhóm câu hỏi',
         to: '/question-groups',
         icon: Layers,
+        roles: ['ADMIN', 'TEACHER'],
+      },
+      {
+        id: 'exam-matrices',
+        label: 'Ma trận đề',
+        to: '/exam-matrices',
+        icon: Grid3x3,
         roles: ['ADMIN', 'TEACHER'],
       },
       {

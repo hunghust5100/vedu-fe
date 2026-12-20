@@ -6,6 +6,7 @@ import {
   Eye,
   FileText,
   FileUp,
+  Grid3x3,
   Plus,
   RefreshCw,
   Trash2,
@@ -339,7 +340,14 @@ export function ExamsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[20px] font-semibold text-[#202124]">Đề thi</h1>
         {canAuthor && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              icon={<Grid3x3 className="h-4 w-4" strokeWidth={1.75} />}
+              onClick={() => navigate('/exam-matrices')}
+            >
+              Sinh từ ma trận
+            </Button>
             <Button
               variant="soft"
               icon={<FileUp className="h-4 w-4" strokeWidth={1.75} />}
