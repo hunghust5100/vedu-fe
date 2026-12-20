@@ -5,10 +5,12 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ClipboardCheck,
   Copy,
   Eye,
   Grid3x3,
   Pencil,
+  Play,
   Plus,
   Save,
   Trash2,
@@ -16,6 +18,7 @@ import {
 import { examsApi } from '@/api/exams.api';
 import { questionGroupsApi } from '@/api/questionGroups.api';
 import { questionsApi } from '@/api/questions.api';
+import { StartPracticeModal } from '@/components/attempts/StartPracticeModal';
 import { QuestionCommentsPanel } from '@/components/comments/QuestionCommentsPanel';
 import {
   ContentBlocksEditor,
@@ -82,6 +85,7 @@ export function ExamDetailPage() {
   );
 
   const [tab, setTab] = useState<'edit' | 'preview'>('preview');
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [initializedTab, setInitializedTab] = useState(false);
   const [showAllAnswers, setShowAllAnswers] = useState(false);
 
@@ -659,6 +663,28 @@ export function ExamDetailPage() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {exam.status === 'PUBLISHED' && (
+            <>
+              <Button
+                variant="soft"
+                icon={<Play className="h-4 w-4" strokeWidth={1.75} />}
+                onClick={() => setPracticeOpen(true)}
+              >
+                Luyện tập
+              </Button>
+              {(user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
+                <Button
+                  variant="secondary"
+                  icon={<ClipboardCheck className="h-4 w-4" strokeWidth={1.75} />}
+                  onClick={() =>
+                    navigate(`/exam-sessions?createExamId=${exam.id}`)
+                  }
+                >
+                  Tổ chức thi
+                </Button>
+              )}
+            </>
+          )}
           {canEdit && (
             <>
               <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
@@ -1689,6 +1715,18 @@ export function ExamDetailPage() {
         }
         confirmLabel={deletingSection ? 'Xóa phần' : 'Gỡ'}
         loading={deletingBusy}
+      />
+
+      <StartPracticeModal
+        open={practiceOpen}
+        onClose={() => setPracticeOpen(false)}
+        examId={exam.id}
+        examTitle={exam.title}
+        sections={exam.sections.map((s) => ({
+          id: s.id,
+          label: s.label,
+          title: s.title,
+        }))}
       />
     </div>
   );

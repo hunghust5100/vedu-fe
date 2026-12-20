@@ -12,6 +12,7 @@ import {
   Film,
   Lock,
   Pencil,
+  Play,
   Plus,
   Trash2,
   Upload,
@@ -19,8 +20,10 @@ import {
 import { classroomsApi } from '@/api/classrooms.api';
 import { coursesApi } from '@/api/courses.api';
 import { examsApi } from '@/api/exams.api';
+import { examSessionsApi } from '@/api/examSessions.api';
 import { filesApi } from '@/api/files.api';
 import { lessonsApi } from '@/api/lessons.api';
+import { StartPracticeModal } from '@/components/attempts/StartPracticeModal';
 import {
   ContentBlocksEditor,
   sanitizeContentBlocks,
@@ -89,6 +92,9 @@ export function LessonDetailPage() {
   const [deletingItem, setDeletingItem] = useState<LessonItemResponse | null>(
     null,
   );
+  const [practiceItem, setPracticeItem] = useState<LessonItemResponse | null>(
+    null,
+  );
   const [busyDelete, setBusyDelete] = useState(false);
   const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
 
@@ -143,6 +149,17 @@ export function LessonDetailPage() {
       }),
     enabled:
       itemModalOpen && (itemType === 'VIDEO' || itemType === 'DOCUMENT'),
+  });
+
+  const examSessionsPickerQuery = useQuery({
+    queryKey: ['exam-sessions', 'lesson-picker', courseQuery.data?.classroomId],
+    queryFn: () =>
+      examSessionsApi.searchSessions({
+        classroomId: courseQuery.data?.classroomId || undefined,
+        page: 0,
+        size: 50,
+      }),
+    enabled: itemModalOpen && itemType === 'EXAM_SESSION',
   });
 
   const refreshLesson = async () => {
@@ -541,14 +558,24 @@ export function LessonDetailPage() {
                           : ''}
                       </p>
                     </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon={<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                      onClick={() => navigate(`/exams/${item.examId}`)}
-                    >
-                      Xem đề thi
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={<Play className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                        onClick={() => setPracticeItem(item)}
+                      >
+                        Luyện tập ngay
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                        onClick={() => navigate(`/exams/${item.examId}`)}
+                      >
+                        Xem đề
+                      </Button>
+                    </div>
                   </div>
                 )}
 
@@ -580,7 +607,16 @@ export function LessonDetailPage() {
                           : ''}
                       </p>
                     </div>
-                    <Badge tone="neutral">Kỳ thi #{item.examSessionBrief.numericId}</Badge>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      icon={<Play className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                      onClick={() =>
+                        navigate(`/exam-sessions/${item.examSessionId}`)
+                      }
+                    >
+                      Vào kỳ thi
+                    </Button>
                   </div>
                 )}
 
@@ -744,13 +780,19 @@ export function LessonDetailPage() {
           )}
 
           {itemType === 'EXAM_SESSION' && (
-            <Input
-              label="Exam Session ID (UUID)"
+            <Select
+              label="Chọn kỳ thi của lớp"
               required
               value={itemExamSessionId}
               onChange={(e) => setItemExamSessionId(e.target.value)}
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-            />
+            >
+              <option value="">Chọn kỳ thi...</option>
+              {(examSessionsPickerQuery.data?.items ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  #{s.numericId} · {s.title} ({formatStatusLabel(s.status)})
+                </option>
+              ))}
+            </Select>
           )}
 
           <ContentBlocksEditor
@@ -787,6 +829,19 @@ export function LessonDetailPage() {
         confirmLabel="Xóa"
         loading={busyDelete}
       />
+
+      {practiceItem && practiceItem.examId && (
+        <StartPracticeModal
+          open={Boolean(practiceItem)}
+          onClose={() => setPracticeItem(null)}
+          examId={practiceItem.examId}
+          examTitle={practiceItem.examBrief?.title || practiceItem.title}
+          classroomId={courseQuery.data?.classroomId || null}
+          courseId={lesson.courseId}
+          lessonId={lesson.id}
+          defaultConfig={practiceItem.practiceConfig}
+        />
+      )}
     </div>
   );
 }

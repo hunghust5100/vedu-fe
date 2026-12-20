@@ -5,6 +5,9 @@ import { RoleGuard } from '@/components/routing/RoleGuard';
 import { OutboxPage } from '@/pages/admin/OutboxPage';
 import { TopicsPage } from '@/pages/admin/TopicsPage';
 import { UsersPage } from '@/pages/admin/UsersPage';
+import { AttemptResultPage } from '@/pages/attempts/AttemptResultPage';
+import { AttemptTakePage } from '@/pages/attempts/AttemptTakePage';
+import { MyAttemptsPage } from '@/pages/attempts/MyAttemptsPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { ClassroomDetailPage } from '@/pages/classrooms/ClassroomDetailPage';
@@ -15,6 +18,8 @@ import { LessonDetailPage } from '@/pages/courses/LessonDetailPage';
 import { DashboardPage } from '@/pages/dashboard/DashboardPage';
 import { ExamMatricesPage } from '@/pages/exam-matrices/ExamMatricesPage';
 import { ExamMatrixBuilderPage } from '@/pages/exam-matrices/ExamMatrixBuilderPage';
+import { ExamSessionDetailPage } from '@/pages/exam-sessions/ExamSessionDetailPage';
+import { ExamSessionsPage } from '@/pages/exam-sessions/ExamSessionsPage';
 import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
 import { ExamsPage } from '@/pages/exams/ExamsPage';
 import { FilesPage } from '@/pages/files/FilesPage';
@@ -32,6 +37,7 @@ export function App() {
       <Route path="/register" element={<RegisterPage />} />
 
       <Route element={<AuthGuard />}>
+        <Route path="/attempts/:id/take" element={<AttemptTakePage />} />
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -40,6 +46,10 @@ export function App() {
           <Route path="/classrooms/:id" element={<ClassroomDetailPage />} />
           <Route path="/courses/:courseId" element={<CourseDetailPage />} />
           <Route path="/lessons/:lessonId" element={<LessonDetailPage />} />
+          <Route path="/exam-sessions" element={<ExamSessionsPage />} />
+          <Route path="/exam-sessions/:id" element={<ExamSessionDetailPage />} />
+          <Route path="/attempts/:id/result" element={<AttemptResultPage />} />
+          <Route path="/my-attempts" element={<MyAttemptsPage />} />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:id" element={<ExamDetailPage />} />
 

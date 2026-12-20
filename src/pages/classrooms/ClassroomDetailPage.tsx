@@ -7,6 +7,7 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ClipboardCheck,
   Copy,
   LogOut,
   Pencil,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { classroomsApi } from '@/api/classrooms.api';
 import { coursesApi } from '@/api/courses.api';
+import { examSessionsApi } from '@/api/examSessions.api';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -93,7 +95,7 @@ export function ClassroomDetailPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
 
-  const [tab, setTab] = useState<'courses' | 'members'>('courses');
+  const [tab, setTab] = useState<'courses' | 'members' | 'sessions'>('courses');
 
   // Edit classroom modal
   const [editOpen, setEditOpen] = useState(false);
@@ -200,6 +202,13 @@ export function ClassroomDetailPage() {
     queryKey: ['classrooms', 'clone-targets'],
     queryFn: () => classroomsApi.searchClassrooms({ page: 0, size: 50 }),
     enabled: Boolean(cloneSource),
+  });
+
+  const sessionsQuery = useQuery({
+    queryKey: ['classroom', id, 'exam-sessions'],
+    queryFn: () =>
+      examSessionsApi.searchSessions({ classroomId: id, page: 0, size: 50 }),
+    enabled: Boolean(id && classroom && tab === 'sessions'),
   });
 
   const refreshClassroom = async () => {
@@ -624,6 +633,18 @@ export function ClassroomDetailPage() {
             <Badge tone="warning">{classroom.pendingCount}</Badge>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('sessions')}
+          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-[13px] font-medium cursor-pointer ${
+            tab === 'sessions'
+              ? 'border-[#1A73E8] text-[#1A73E8]'
+              : 'border-transparent text-[#5F6368] hover:text-[#202124]'
+          }`}
+        >
+          <ClipboardCheck className="h-4 w-4" strokeWidth={1.75} />
+          Kỳ thi
+        </button>
       </div>
 
       {/* Courses Tab */}
@@ -770,6 +791,85 @@ export function ClassroomDetailPage() {
       )}
 
       {/* Members Tab */}
+      {tab === 'sessions' && (
+        <div className="space-y-4">
+          {canManage && (
+            <div className="flex justify-end">
+              <Button
+                variant="primary"
+                icon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
+                onClick={() => navigate(`/exam-sessions?classroomId=${id}`)}
+              >
+                Tạo kỳ thi cho lớp
+              </Button>
+            </div>
+          )}
+
+          <Card className="overflow-hidden">
+            {sessionsQuery.isLoading ? (
+              <div className="p-4 space-y-2">
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : !sessionsQuery.data || sessionsQuery.data.items.length === 0 ? (
+              <EmptyState
+                title="Lớp học chưa có kỳ thi nào"
+                icon={<ClipboardCheck className="h-7 w-7" strokeWidth={1.5} />}
+              />
+            ) : (
+              <TableContainer>
+                <TableHead>
+                  <tr>
+                    <TableHeaderCell>Mã</TableHeaderCell>
+                    <TableHeaderCell>Kỳ thi</TableHeaderCell>
+                    <TableHeaderCell>Thời lượng</TableHeaderCell>
+                    <TableHeaderCell>Lịch mở / đóng</TableHeaderCell>
+                    <TableHeaderCell>Trạng thái</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Thao tác</TableHeaderCell>
+                  </tr>
+                </TableHead>
+                <tbody>
+                  {sessionsQuery.data.items.map((s) => (
+                    <TableRow
+                      key={s.id}
+                      onClick={() => navigate(`/exam-sessions/${s.id}`)}
+                    >
+                      <TableCell className="font-mono text-[12px]">
+                        #{s.numericId}
+                      </TableCell>
+                      <TableCell className="font-medium text-[#202124]">
+                        {s.title}
+                      </TableCell>
+                      <TableCell className="text-[12px]">
+                        {s.durationMinutes} phút
+                      </TableCell>
+                      <TableCell className="text-[12px] text-[#5F6368] whitespace-nowrap">
+                        {formatDateTime(s.openAt)} → {formatDateTime(s.closeAt)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          tone={s.status === 'PUBLISHED' ? 'success' : 'neutral'}
+                        >
+                          {formatStatusLabel(s.status)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          onClick={() => navigate(`/exam-sessions/${s.id}`)}
+                        >
+                          {canManage ? 'Quản lý' : 'Vào thi'}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </tbody>
+              </TableContainer>
+            )}
+          </Card>
+        </div>
+      )}
+
       {tab === 'members' && (
         <div className="space-y-4">
           <Card className="p-3.5">
