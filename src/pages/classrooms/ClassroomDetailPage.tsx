@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
   BookOpen,
   Check,
   ClipboardCheck,
@@ -18,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { analyticsApi } from '@/api/analytics.api';
 import { classroomsApi } from '@/api/classrooms.api';
 import { coursesApi } from '@/api/courses.api';
 import { examSessionsApi } from '@/api/examSessions.api';
@@ -95,7 +97,7 @@ export function ClassroomDetailPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
 
-  const [tab, setTab] = useState<'courses' | 'members' | 'sessions'>('courses');
+  const [tab, setTab] = useState<'courses' | 'members' | 'sessions' | 'gradebook'>('courses');
 
   // Edit classroom modal
   const [editOpen, setEditOpen] = useState(false);
@@ -209,6 +211,12 @@ export function ClassroomDetailPage() {
     queryFn: () =>
       examSessionsApi.searchSessions({ classroomId: id, page: 0, size: 50 }),
     enabled: Boolean(id && classroom && tab === 'sessions'),
+  });
+
+  const gradebookQuery = useQuery({
+    queryKey: ['classroom', id, 'gradebook'],
+    queryFn: () => analyticsApi.getClassroomGradebook(id),
+    enabled: Boolean(id && classroom && canManage && tab === 'gradebook'),
   });
 
   const refreshClassroom = async () => {
@@ -645,6 +653,20 @@ export function ClassroomDetailPage() {
           <ClipboardCheck className="h-4 w-4" strokeWidth={1.75} />
           Kỳ thi
         </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setTab('gradebook')}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-[13px] font-medium cursor-pointer ${
+              tab === 'gradebook'
+                ? 'border-[#1A73E8] text-[#1A73E8]'
+                : 'border-transparent text-[#5F6368] hover:text-[#202124]'
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
+            Sổ điểm lớp
+          </button>
+        )}
       </div>
 
       {/* Courses Tab */}
@@ -868,6 +890,73 @@ export function ClassroomDetailPage() {
             )}
           </Card>
         </div>
+      )}
+
+      {tab === 'gradebook' && canManage && (
+        <Card className="overflow-hidden">
+          {gradebookQuery.isLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : !gradebookQuery.data || gradebookQuery.data.students.length === 0 ? (
+            <EmptyState
+              title="Chưa có dữ liệu sổ điểm cho lớp này"
+              icon={<BarChart3 className="h-7 w-7" strokeWidth={1.5} />}
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <TableContainer>
+                <TableHead>
+                  <tr>
+                    <TableHeaderCell className="min-w-[200px]">
+                      Học sinh
+                    </TableHeaderCell>
+                    {gradebookQuery.data.sessions.map((col) => (
+                      <TableHeaderCell
+                        key={col.examSessionId}
+                        className="text-right whitespace-nowrap"
+                      >
+                        <div>#{col.numericId} · {col.title}</div>
+                        <div className="text-[10px] font-normal text-[#5F6368]">
+                          /{col.maxScore}đ · {col.scoreAggregation}
+                        </div>
+                      </TableHeaderCell>
+                    ))}
+                    <TableHeaderCell className="text-right whitespace-nowrap">
+                      TB (%)
+                    </TableHeaderCell>
+                  </tr>
+                </TableHead>
+                <tbody>
+                  {gradebookQuery.data.students.map((st) => (
+                    <TableRow key={st.studentId}>
+                      <TableCell>
+                        <div className="font-medium text-[#202124]">
+                          {st.fullName}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#5F6368]">
+                          @{st.username}
+                        </div>
+                      </TableCell>
+                      {gradebookQuery.data!.sessions.map((col) => {
+                        const score = st.scoresBySessionId?.[col.examSessionId];
+                        return (
+                          <TableCell
+                            key={col.examSessionId}
+                            className="text-right tabular-nums"
+                          >
+                            {score !== undefined && score !== null ? score : '—'}
+                          </TableCell>
+                        );
+                      })}
+                      <TableCell className="text-right tabular-nums font-semibold text-[#1A73E8]">
+                        {Number(st.averagePercent ?? 0).toFixed(1)}%
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </tbody>
+              </TableContainer>
+            </div>
+          )}
+        </Card>
       )}
 
       {tab === 'members' && (

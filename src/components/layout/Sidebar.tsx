@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { gradingApi } from '@/api/grading.api';
 import { overviewApi } from '@/api/overview.api';
 import { NAV_SECTIONS } from '@/config/navigation';
 import { cn } from '@/lib/cn';
@@ -26,6 +27,21 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   });
 
   const unresolvedCount = inboxPage?.totalElements ?? 0;
+
+  const { data: gradingPage } = useQuery({
+    queryKey: ['overview', 'grading-count', user?.id],
+    queryFn: () =>
+      gradingApi.listGradingQueue({
+        status: 'PENDING_MANUAL_GRADING',
+        page: 0,
+        size: 1,
+      }),
+    enabled: Boolean(user && canModerate),
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const pendingGradingCount = gradingPage?.totalElements ?? 0;
 
   const visibleSections = NAV_SECTIONS.map((section) => ({
     ...section,
@@ -80,6 +96,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                           {item.badge === 'inbox' && unresolvedCount > 0 && (
                             <span className="rounded-[4px] bg-[#E8F0FE] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#1A73E8]">
                               {unresolvedCount}
+                            </span>
+                          )}
+                          {item.badge === 'grading' && pendingGradingCount > 0 && (
+                            <span className="rounded-[4px] bg-[#FEF7E0] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#B06000]">
+                              {pendingGradingCount}
                             </span>
                           )}
                         </>

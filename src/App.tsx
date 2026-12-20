@@ -5,6 +5,7 @@ import { RoleGuard } from '@/components/routing/RoleGuard';
 import { OutboxPage } from '@/pages/admin/OutboxPage';
 import { TopicsPage } from '@/pages/admin/TopicsPage';
 import { UsersPage } from '@/pages/admin/UsersPage';
+import { StudentAnalyticsPage } from '@/pages/analytics/StudentAnalyticsPage';
 import { AttemptResultPage } from '@/pages/attempts/AttemptResultPage';
 import { AttemptTakePage } from '@/pages/attempts/AttemptTakePage';
 import { MyAttemptsPage } from '@/pages/attempts/MyAttemptsPage';
@@ -23,6 +24,9 @@ import { ExamSessionsPage } from '@/pages/exam-sessions/ExamSessionsPage';
 import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
 import { ExamsPage } from '@/pages/exams/ExamsPage';
 import { FilesPage } from '@/pages/files/FilesPage';
+import { GradingAttemptPage } from '@/pages/grading/GradingAttemptPage';
+import { GradingQueuePage } from '@/pages/grading/GradingQueuePage';
+import { QuestionFirstGradingPage } from '@/pages/grading/QuestionFirstGradingPage';
 import { InboxPage } from '@/pages/inbox/InboxPage';
 import { OcrPage } from '@/pages/ocr/OcrPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
@@ -50,6 +54,31 @@ export function App() {
           <Route path="/exam-sessions/:id" element={<ExamSessionDetailPage />} />
           <Route path="/attempts/:id/result" element={<AttemptResultPage />} />
           <Route path="/my-attempts" element={<MyAttemptsPage />} />
+          <Route path="/analytics/me" element={<StudentAnalyticsPage />} />
+          <Route
+            path="/grading"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <GradingQueuePage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/grading/attempts/:attemptId"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <GradingAttemptPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/grading/sessions/:sessionId/questions/:questionId"
+            element={
+              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
+                <QuestionFirstGradingPage />
+              </RoleGuard>
+            }
+          />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/:id" element={<ExamDetailPage />} />
 

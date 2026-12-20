@@ -1,6 +1,8 @@
 import {
   Activity,
+  BarChart3,
   BookOpen,
+  CheckSquare,
   ClipboardCheck,
   FileText,
   FolderOpen,
@@ -24,7 +26,7 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   roles: UserRole[];
-  badge?: 'inbox';
+  badge?: 'inbox' | 'grading';
 }
 
 export interface NavSection {
@@ -72,6 +74,13 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: History,
         roles: ['ADMIN', 'TEACHER', 'STUDENT'],
       },
+      {
+        id: 'my-analytics',
+        label: 'Thống kê của tôi',
+        to: '/analytics/me',
+        icon: BarChart3,
+        roles: ['ADMIN', 'TEACHER', 'STUDENT'],
+      },
     ],
   },
   {
@@ -105,6 +114,14 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/ocr',
         icon: ScanText,
         roles: ['ADMIN', 'TEACHER'],
+      },
+      {
+        id: 'grading',
+        label: 'Chấm bài',
+        to: '/grading',
+        icon: CheckSquare,
+        roles: ['ADMIN', 'TEACHER'],
+        badge: 'grading',
       },
       {
         id: 'inbox',

@@ -3,19 +3,24 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Lock,
   Pencil,
   Play,
+  Send,
   Trash2,
+  Trophy,
   UserPlus,
   Users,
 } from 'lucide-react';
+import { analyticsApi } from '@/api/analytics.api';
 import { attemptsApi } from '@/api/attempts.api';
 import { classroomsApi } from '@/api/classrooms.api';
 import { examSessionsApi } from '@/api/examSessions.api';
+import { gradingApi } from '@/api/grading.api';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -33,7 +38,12 @@ import {
   TableRow,
 } from '@/components/ui/Table';
 import { Textarea } from '@/components/ui/Textarea';
-import { formatDateTime, formatStatusLabel } from '@/lib/format';
+import {
+  formatDateTime,
+  formatDifficultyLabel,
+  formatQuestionType,
+  formatStatusLabel,
+} from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
@@ -74,9 +84,13 @@ export function ExamSessionDetailPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
 
-  const [tab, setTab] = useState<'overview' | 'assignees'>('overview');
+  const [tab, setTab] = useState<
+    'overview' | 'assignees' | 'scoreboard' | 'analytics'
+  >('overview');
   const [accessPassword, setAccessPassword] = useState('');
   const [starting, setStarting] = useState(false);
+  const [publishGradesConfirm, setPublishGradesConfirm] = useState(false);
+  const [publishingGrades, setPublishingGrades] = useState(false);
 
   // Edit modal
   const [editOpen, setEditOpen] = useState(false);
@@ -140,6 +154,18 @@ export function ExamSessionDetailPage() {
         size: 100,
       }),
     enabled: Boolean(session?.classroomId && canManage && tab === 'assignees'),
+  });
+
+  const scoreboardQuery = useQuery({
+    queryKey: ['exam-session', id, 'scoreboard'],
+    queryFn: () => analyticsApi.getScoreboard(id),
+    enabled: Boolean(id && canManage && tab === 'scoreboard'),
+  });
+
+  const analyticsQuery = useQuery({
+    queryKey: ['exam-session', id, 'analytics'],
+    queryFn: () => analyticsApi.getExamSessionAnalytics(id),
+    enabled: Boolean(id && canManage && tab === 'analytics'),
   });
 
   const refresh = async () => {
@@ -302,6 +328,23 @@ export function ExamSessionDetailPage() {
     }
   };
 
+  const handlePublishGrades = async () => {
+    setPublishingGrades(true);
+    try {
+      const res = await gradingApi.publishSessionGrades(id);
+      const count = res.publishedCount ?? Object.values(res)[0] ?? 0;
+      toast.success(`Đã công bố điểm cho ${count} bài làm`);
+      setPublishGradesConfirm(false);
+      await queryClient.invalidateQueries({
+        queryKey: ['exam-session', id, 'scoreboard'],
+      });
+    } catch (err) {
+      toast.error(toAppApiError(err).message);
+    } finally {
+      setPublishingGrades(false);
+    }
+  };
+
   if (sessionQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -432,6 +475,30 @@ export function ExamSessionDetailPage() {
           >
             <Users className="h-4 w-4" strokeWidth={1.75} />
             Giao đích danh / Cộng giờ
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('scoreboard')}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-[13px] font-medium cursor-pointer ${
+              tab === 'scoreboard'
+                ? 'border-[#1A73E8] text-[#1A73E8]'
+                : 'border-transparent text-[#5F6368] hover:text-[#202124]'
+            }`}
+          >
+            <Trophy className="h-4 w-4" strokeWidth={1.75} />
+            Bảng điểm
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('analytics')}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-[13px] font-medium cursor-pointer ${
+              tab === 'analytics'
+                ? 'border-[#1A73E8] text-[#1A73E8]'
+                : 'border-transparent text-[#5F6368] hover:text-[#202124]'
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" strokeWidth={1.75} />
+            Phân tích
           </button>
         </div>
       )}
@@ -701,6 +768,250 @@ export function ExamSessionDetailPage() {
         </div>
       )}
 
+      {tab === 'scoreboard' && canManage && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-[13px] text-[#5F6368]">
+              Tổng số thí sinh:{' '}
+              <strong className="text-[#202124]">
+                {scoreboardQuery.data?.totalParticipants ?? 0}
+              </strong>{' '}
+              · Quy tắc: {scoreboardQuery.data?.scoreAggregation ?? session.scoreAggregation}
+            </div>
+            <Button
+              variant="primary"
+              icon={<Send className="h-4 w-4" strokeWidth={1.75} />}
+              onClick={() => setPublishGradesConfirm(true)}
+            >
+              Công bố điểm hàng loạt
+            </Button>
+          </div>
+
+          <Card className="overflow-hidden">
+            {scoreboardQuery.isLoading ? (
+              <Skeleton className="h-40 w-full" />
+            ) : !scoreboardQuery.data || scoreboardQuery.data.rows.length === 0 ? (
+              <EmptyState title="Chưa có học sinh nào nộp bài" />
+            ) : (
+              <TableContainer>
+                <TableHead>
+                  <tr>
+                    <TableHeaderCell>Học sinh</TableHeaderCell>
+                    <TableHeaderCell>Email</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Số lượt</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Điểm tổng hợp</TableHeaderCell>
+                    <TableHeaderCell>Trạng thái bài</TableHeaderCell>
+                    <TableHeaderCell>Trạng thái chấm</TableHeaderCell>
+                    <TableHeaderCell>Nộp cuối</TableHeaderCell>
+                  </tr>
+                </TableHead>
+                <tbody>
+                  {scoreboardQuery.data.rows.map((row) => (
+                    <TableRow key={row.studentId}>
+                      <TableCell>
+                        <div className="font-medium text-[#202124]">
+                          {row.fullName}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#5F6368]">
+                          @{row.username}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-[#5F6368]">{row.email}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.attemptCount}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums font-semibold text-[#1A73E8]">
+                        {row.aggregatedScore !== null
+                          ? `${row.aggregatedScore} / ${scoreboardQuery.data!.maxScore}`
+                          : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge tone="neutral">
+                          {formatStatusLabel(row.latestStatus)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          tone={
+                            row.latestGradingStatus === 'PUBLISHED'
+                              ? 'success'
+                              : row.latestGradingStatus === 'PENDING_MANUAL'
+                                ? 'warning'
+                                : 'neutral'
+                          }
+                        >
+                          {formatStatusLabel(row.latestGradingStatus)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-[12px] text-[#5F6368] whitespace-nowrap">
+                        {formatDateTime(row.lastSubmittedAt)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </tbody>
+              </TableContainer>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'analytics' && canManage && (
+        <div className="space-y-4">
+          {analyticsQuery.isLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : !analyticsQuery.data ? (
+            <EmptyState title="Chưa có dữ liệu phân tích" />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Tổng lượt</div>
+                  <div className="text-[18px] font-semibold tabular-nums">
+                    {analyticsQuery.data.totalAttempts}
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Đã chấm</div>
+                  <div className="text-[18px] font-semibold tabular-nums">
+                    {analyticsQuery.data.gradedAttempts}
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Thấp nhất</div>
+                  <div className="text-[18px] font-semibold tabular-nums">
+                    {analyticsQuery.data.minScore ?? '—'}
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Cao nhất</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-[#137333]">
+                    {analyticsQuery.data.maxScore ?? '—'}
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Trung bình</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-[#1A73E8]">
+                    {analyticsQuery.data.averageScore ?? '—'}
+                  </div>
+                </Card>
+                <Card className="p-3.5">
+                  <div className="text-[11px] text-[#5F6368]">Trung vị</div>
+                  <div className="text-[18px] font-semibold tabular-nums">
+                    {analyticsQuery.data.medianScore ?? '—'}
+                  </div>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader title="Phổ điểm (5 khoảng)" />
+                <div className="p-4 space-y-2.5">
+                  {(() => {
+                    const maxCount = Math.max(
+                      1,
+                      ...analyticsQuery.data.histogram.map((b) => b.count),
+                    );
+                    return analyticsQuery.data.histogram.map((bucket) => (
+                      <div
+                        key={bucket.label}
+                        className="flex items-center gap-3 text-[13px]"
+                      >
+                        <span className="w-20 font-mono text-[12px] text-[#5F6368]">
+                          {bucket.label}
+                        </span>
+                        <div className="h-5 flex-1 overflow-hidden rounded-[4px] bg-[#F1F3F4]">
+                          <div
+                            className="h-full bg-[#1A73E8] transition-all"
+                            style={{
+                              width: `${Math.round((bucket.count / maxCount) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="w-10 text-right tabular-nums font-medium">
+                          {bucket.count}
+                        </span>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </Card>
+
+              <Card className="overflow-hidden">
+                <CardHeader title="Phân tích từng câu hỏi (Item Analysis)" />
+                <TableContainer>
+                  <TableHead>
+                    <tr>
+                      <TableHeaderCell>Câu</TableHeaderCell>
+                      <TableHeaderCell>Loại / Độ khó</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Lượt làm</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Tỷ lệ đúng</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Bỏ trống</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Điểm TB</TableHeaderCell>
+                      <TableHeaderCell className="text-right">Thao tác</TableHeaderCell>
+                    </tr>
+                  </TableHead>
+                  <tbody>
+                    {analyticsQuery.data.itemAnalysis.map((item) => (
+                      <TableRow key={item.questionId}>
+                        <TableCell className="font-semibold">
+                          Câu {item.questionOrder}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge tone="blue">
+                              {formatQuestionType(item.questionType)}
+                            </Badge>
+                            {item.difficultyLevel && (
+                              <Badge tone="neutral">
+                                {formatDifficultyLabel(null, item.difficultyLevel)}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {item.attemptCount}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          <Badge
+                            tone={
+                              item.correctRatePercent >= 70
+                                ? 'success'
+                                : item.correctRatePercent >= 40
+                                  ? 'warning'
+                                  : 'danger'
+                            }
+                          >
+                            {item.correctRatePercent.toFixed(1)}%
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-[12px] text-[#5F6368]">
+                          {item.blankRatePercent.toFixed(1)}%
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {item.averageScore} / {item.maxPoints}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              navigate(
+                                `/grading/sessions/${id}/questions/${item.questionId}`,
+                              )
+                            }
+                          >
+                            Chấm theo câu
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </tbody>
+                </TableContainer>
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Edit modal */}
       <Modal
         open={editOpen}
@@ -831,6 +1142,17 @@ export function ExamSessionDetailPage() {
         confirmLabel="Xuất bản & Chốt đề"
         danger={false}
         loading={busyAction}
+      />
+
+      <ConfirmDialog
+        open={publishGradesConfirm}
+        onClose={() => setPublishGradesConfirm(false)}
+        onConfirm={() => void handlePublishGrades()}
+        title="Công bố điểm hàng loạt"
+        message="Hệ thống sẽ công bố điểm cho toàn bộ bài làm đã hoàn tất chấm điểm trong kỳ thi này. Học sinh sẽ nhìn thấy điểm theo cấu hình hiển thị."
+        confirmLabel="Công bố điểm"
+        danger={false}
+        loading={publishingGrades}
       />
 
       <ConfirmDialog
