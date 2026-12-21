@@ -12,7 +12,8 @@ import {
 import { authApi } from '@/api/auth.api';
 import { overviewApi } from '@/api/overview.api';
 import { VeduLogo } from '@/components/brand/VeduLogo';
-import { formatInitials, formatRoleLabel } from '@/lib/format';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { formatRoleLabel } from '@/lib/format';
 import { useAuthStore } from '@/store/authStore';
 import { useLayoutStore } from '@/store/layoutStore';
 import { toast } from '@/store/toastStore';
@@ -151,17 +152,11 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
             onClick={() => setMenuOpen((prev) => !prev)}
             className="flex items-center gap-2 rounded-[6px] px-2 py-1 hover:bg-[#F1F3F4] cursor-pointer"
           >
-            {user?.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={user.fullName}
-                className="h-7 w-7 rounded-full border border-[#DADCE0] object-cover"
-              />
-            ) : (
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#EBF2FF] text-[12px] font-semibold text-[#1D5CE5]">
-                {formatInitials(user?.fullName)}
-              </span>
-            )}
+            <UserAvatar
+              src={user?.avatarUrl}
+              name={user?.fullName || user?.username}
+              size="sm"
+            />
             <div className="hidden md:block text-left leading-tight">
               <p className="text-[13px] font-medium text-[#202124] max-w-[140px] truncate">
                 {user?.fullName || user?.username}

@@ -34,6 +34,20 @@ export const authApi = {
     return res.data.data;
   },
 
+  async uploadMyAvatar(file: File): Promise<UserResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await http.post<ApiResponse<UserResponse>>('/auth/me/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data;
+  },
+
+  async deleteMyAvatar(): Promise<UserResponse> {
+    const res = await http.delete<ApiResponse<UserResponse>>('/auth/me/avatar');
+    return res.data.data;
+  },
+
   async changePassword(payload: ChangePasswordRequest): Promise<void> {
     await http.patch('/auth/me/password', payload);
   },

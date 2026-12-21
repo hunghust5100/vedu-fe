@@ -21,7 +21,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
-import { formatDateTime, formatInitials, formatRoleLabel } from '@/lib/format';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { formatDateTime, formatRoleLabel } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
@@ -315,17 +316,11 @@ export function QuestionCommentsPanel({
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            {comment.author.avatarUrl ? (
-              <img
-                src={comment.author.avatarUrl}
-                alt={comment.author.fullName}
-                className="h-7 w-7 rounded-full border border-[#DADCE0] object-cover shrink-0"
-              />
-            ) : (
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8F0FE] text-[11px] font-semibold text-[#1A73E8]">
-                {formatInitials(comment.author.fullName)}
-              </span>
-            )}
+            <UserAvatar
+              src={comment.author.avatarUrl}
+              name={comment.author.fullName}
+              size="sm"
+            />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[13px] font-medium text-[#202124] truncate">

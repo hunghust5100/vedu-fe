@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload } from 'lucide-react';
+import { Camera, Trash2, Upload } from 'lucide-react';
 import { authApi } from '@/api/auth.api';
-import { filesApi } from '@/api/files.api';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { formatInitials, formatRoleLabel, formatStatusLabel } from '@/lib/format';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { formatRoleLabel, formatStatusLabel } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
+
+const ALLOWED_AVATAR_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -23,34 +26,59 @@ export function ProfilePage() {
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
   const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || '');
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [deletingAvatar, setDeletingAvatar] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
+  useEffect(() => {
+    if (!user) return;
+    setFullName(user.fullName || '');
+    setPhoneNumber(user.phoneNumber || '');
+    setDateOfBirth(user.dateOfBirth || '');
+  }, [user?.id, user?.fullName, user?.phoneNumber, user?.dateOfBirth]);
+
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+      toast.warning('Chỉ hỗ trợ ảnh PNG, JPG hoặc WEBP');
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_AVATAR_SIZE_BYTES) {
+      toast.warning('Dung lượng ảnh tối đa 5 MB');
+      return;
+    }
 
     setUploadingAvatar(true);
     try {
-      const uploaded = await filesApi.uploadFile(file, 'USER_AVATAR', 'PUBLIC');
-      const presigned = await filesApi.getPresignedDownload(uploaded.id, true);
-      if (presigned.downloadUrl.length <= 500) {
-        setAvatarUrl(presigned.downloadUrl);
-        toast.success('Đã tải ảnh đại diện');
-      } else {
-        toast.warning('URL ảnh vượt giới hạn 500 ký tự');
-      }
+      const updated = await authApi.uploadMyAvatar(file);
+      setUser(updated);
+      toast.success('Đã cập nhật ảnh đại diện');
     } catch (err) {
       toast.error(toAppApiError(err).message);
     } finally {
       setUploadingAvatar(false);
-      e.target.value = '';
+    }
+  };
+
+  const handleAvatarDelete = async () => {
+    if (!user?.avatarUrl) return;
+    setDeletingAvatar(true);
+    try {
+      const updated = await authApi.deleteMyAvatar();
+      setUser(updated);
+      toast.success('Đã xóa ảnh đại diện');
+    } catch (err) {
+      toast.error(toAppApiError(err).message);
+    } finally {
+      setDeletingAvatar(false);
     }
   };
 
@@ -62,7 +90,7 @@ export function ProfilePage() {
         fullName: fullName.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
         dateOfBirth: dateOfBirth || undefined,
-        avatarUrl: avatarUrl.trim() || undefined,
+        avatarUrl: user?.avatarUrl || undefined,
       });
       setUser(updated);
       toast.success('Đã lưu hồ sơ');
@@ -105,38 +133,62 @@ export function ProfilePage() {
         <Card>
           <CardHeader title="Thông tin chung" />
           <form onSubmit={handleProfileSave} className="p-4 space-y-4">
-            <div className="flex items-center gap-4">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={fullName}
-                  className="h-14 w-14 rounded-full border border-[#DADCE0] object-cover"
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="relative group">
+                <UserAvatar
+                  src={user?.avatarUrl}
+                  name={fullName || user?.fullName}
+                  size="xl"
                 />
-              ) : (
-                <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#E8F0FE] text-[18px] font-semibold text-[#1A73E8]">
-                  {formatInitials(fullName || user?.fullName)}
-                </span>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={uploadingAvatar}
+                <button
+                  type="button"
+                  disabled={uploadingAvatar || deletingAvatar}
                   onClick={() => fileInputRef.current?.click()}
-                  icon={<Upload className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                  aria-label="Đổi ảnh đại diện"
+                  className="absolute inset-0 flex items-center justify-center rounded-full bg-[#0F172A]/45 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
                 >
-                  Tải ảnh
-                </Button>
-                <Badge tone="blue">{formatRoleLabel(user?.role)}</Badge>
-                <Badge tone="success">{formatStatusLabel(user?.status)}</Badge>
+                  <Camera className="h-5 w-5" strokeWidth={1.85} />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={uploadingAvatar}
+                    disabled={deletingAvatar}
+                    onClick={() => fileInputRef.current?.click()}
+                    icon={<Upload className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                  >
+                    Tải ảnh
+                  </Button>
+                  {user?.avatarUrl && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={deletingAvatar}
+                      disabled={uploadingAvatar}
+                      onClick={handleAvatarDelete}
+                      className="text-[#C5221F] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
+                      icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                    >
+                      Xóa ảnh
+                    </Button>
+                  )}
+                  <Badge tone="blue">{formatRoleLabel(user?.role)}</Badge>
+                  <Badge tone="success">{formatStatusLabel(user?.status)}</Badge>
+                </div>
+                <p className="text-[12px] text-[#5F6368]">
+                  PNG, JPG hoặc WEBP · Tối đa 5 MB
+                </p>
               </div>
             </div>
 
