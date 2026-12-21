@@ -13,6 +13,10 @@
     border-color: var(--border-hairline);
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body,
   #root {
@@ -53,4 +57,59 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #bdc1c6;
+}
+
+/* Subtle landing animations */
+@keyframes vedu-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vedu-float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes vedu-nudge-down {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+.animate-vedu-fade-up {
+  animation: vedu-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-vedu-float {
+  animation: vedu-float-slow 5.5s ease-in-out infinite;
+}
+
+.animate-vedu-nudge {
+  animation: vedu-nudge-down 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-vedu-fade-up,
+  .animate-vedu-float,
+  .animate-vedu-nudge {
+    animation: none !important;
+  }
 }

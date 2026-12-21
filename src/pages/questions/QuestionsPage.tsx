@@ -368,7 +368,7 @@ export function QuestionsPage() {
                   <TableHeaderCell>Nội dung</TableHeaderCell>
                   <TableHeaderCell>Loại</TableHeaderCell>
                   <TableHeaderCell>Mức độ</TableHeaderCell>
-                  <TableHeaderCell>Topic</TableHeaderCell>
+                  <TableHeaderCell>Chuyên đề</TableHeaderCell>
                   <TableHeaderCell>Trạng thái</TableHeaderCell>
                   <TableHeaderCell className="text-right">Thao tác</TableHeaderCell>
                 </tr>

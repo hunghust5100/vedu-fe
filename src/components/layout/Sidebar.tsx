@@ -76,7 +76,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                       'flex items-center gap-3 rounded-[6px] px-2.5 h-9 text-[13px] transition-colors',
                       isCompact && 'justify-center px-0',
                       isActive
-                        ? 'bg-[#E8F0FE] text-[#1A73E8] font-medium'
+                        ? 'bg-[#EBF2FF] text-[#1D5CE5] font-medium'
                         : 'text-[#202124] hover:bg-[#ECEEF1]',
                     )
                   }
@@ -86,7 +86,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          isActive ? 'text-[#1A73E8]' : 'text-[#5F6368]',
+                          isActive ? 'text-[#1D5CE5]' : 'text-[#5F6368]',
                         )}
                         strokeWidth={1.75}
                       />
@@ -94,7 +94,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                         <>
                           <span className="flex-1 truncate">{item.label}</span>
                           {item.badge === 'inbox' && unresolvedCount > 0 && (
-                            <span className="rounded-[4px] bg-[#E8F0FE] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#1A73E8]">
+                            <span className="rounded-[4px] bg-[#EBF2FF] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#1D5CE5]">
                               {unresolvedCount}
                             </span>
                           )}

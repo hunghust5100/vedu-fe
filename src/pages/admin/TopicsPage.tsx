@@ -314,7 +314,7 @@ export function TopicsPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-[#202124]">Topic</h1>
+        <h1 className="text-[20px] font-semibold text-[#202124]">Chuyên đề</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
@@ -544,16 +544,16 @@ export function TopicsPage() {
           />
 
           <TopicTreeSelect
-            label="Topic cha"
+            label="Chuyên đề cha"
             value={form.parentId}
             onChange={(val) => setForm({ ...form, parentId: val })}
-            placeholder="Không có (Topic gốc)"
+            placeholder="Không có (Chuyên đề gốc)"
             includeArchived
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Mã topic"
+              label="Mã chuyên đề"
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value })}
               placeholder="Tự sinh"
@@ -602,8 +602,8 @@ export function TopicsPage() {
         open={Boolean(deletingTopic)}
         onClose={() => setDeletingTopic(null)}
         onConfirm={handleDeleteConfirm}
-        title="Xóa topic"
-        message={`Xóa topic "${deletingTopic?.name}"? Hệ thống chặn xóa nếu topic còn nhánh con hoặc câu hỏi đang sử dụng.`}
+        title="Xóa chuyên đề"
+        message={`Xóa chuyên đề "${deletingTopic?.name}"? Không thể xóa nếu chuyên đề còn mục con hoặc câu hỏi đang sử dụng.`}
         confirmLabel="Xóa"
         loading={deletingBusy}
       />

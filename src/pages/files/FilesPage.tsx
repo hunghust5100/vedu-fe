@@ -190,7 +190,7 @@ export function FilesPage() {
             <option value="MEDIA_AUDIO">Âm thanh</option>
             <option value="MEDIA_VIDEO">Video</option>
             <option value="EXAM_DOCUMENT">PDF Đề thi</option>
-            <option value="OCR_IMAGE">Ảnh OCR</option>
+            <option value="OCR_IMAGE">Ảnh trích xuất đề</option>
             <option value="COMMENT_ATTACHMENT">Ảnh bình luận</option>
             <option value="USER_AVATAR">Ảnh đại diện</option>
             <option value="ATTACHMENT">Tài liệu</option>
@@ -348,7 +348,7 @@ export function FilesPage() {
       <Modal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        title="Tải tệp lên Object Storage"
+        title="Tải tệp lên"
       >
         <form onSubmit={handleUploadSubmit} className="space-y-3.5">
           <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
@@ -365,10 +365,10 @@ export function FilesPage() {
               type="button"
               onClick={() => setUploadMode('presign')}
               className={`rounded-[4px] px-3 py-1 text-[13px] font-medium cursor-pointer ${
-                uploadMode === 'presign' ? 'bg-white text-[#1A73E8]' : 'text-[#5F6368]'
+                uploadMode === 'presign' ? 'bg-white text-[#1D5CE5]' : 'text-[#5F6368]'
               }`}
             >
-              Presigned S3
+              Tải nhanh
             </button>
           </div>
 
@@ -463,7 +463,7 @@ export function FilesPage() {
         onClose={() => setDeletingFile(null)}
         onConfirm={handleDeleteConfirm}
         title="Xóa tệp tin"
-        message={`Xóa tệp "${deletingFile?.originalFilename}"? Outbox sẽ xóa bản lưu trên Object Storage.`}
+        message={`Xóa tệp "${deletingFile?.originalFilename}"? Tệp sẽ bị xóa vĩnh viễn khỏi hệ thống.`}
         confirmLabel="Xóa"
         loading={deletingBusy}
       />

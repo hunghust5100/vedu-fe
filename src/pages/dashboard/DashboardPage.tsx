@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
   BarChart3,
   CheckSquare,
   ClipboardCheck,
@@ -15,6 +14,7 @@ import {
   MessageSquare,
   Plus,
   Tags,
+  Users,
 } from 'lucide-react';
 import { analyticsApi } from '@/api/analytics.api';
 import { attemptsApi } from '@/api/attempts.api';
@@ -89,12 +89,6 @@ export function DashboardPage() {
         size: 1,
       }),
     enabled: canAuthor,
-  });
-
-  const outboxQuery = useQuery({
-    queryKey: ['overview', 'outbox-stats'],
-    queryFn: () => overviewApi.getOutboxStats(),
-    enabled: isAdmin,
   });
 
   // Student queries
@@ -444,59 +438,35 @@ export function DashboardPage() {
           </div>
         </Card>
 
-        {isAdmin ? (
-          <Card
-            className="p-4 cursor-pointer hover:border-[#1A73E8]"
-            onClick={() => navigate('/admin/outbox')}
-          >
-            <div className="flex items-center justify-between text-[#5F6368]">
-              <span className="text-[12px] font-medium">Outbox chờ / lỗi</span>
-              <Activity className="h-4 w-4" strokeWidth={1.75} />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2 text-[22px] font-semibold tabular-nums text-[#202124]">
-              {outboxQuery.isLoading ? (
-                <Skeleton className="h-7 w-16" />
-              ) : (
-                <>
-                  <span>{outboxQuery.data?.pending ?? 0}</span>
-                  {(outboxQuery.data?.dead ?? 0) > 0 && (
-                    <Badge tone="danger">{outboxQuery.data?.dead} lỗi</Badge>
-                  )}
-                </>
-              )}
-            </div>
-          </Card>
-        ) : (
-          <Card
-            className="p-4 cursor-pointer hover:border-[#1A73E8]"
-            onClick={() => navigate('/inbox')}
-          >
-            <div className="flex items-center justify-between text-[#5F6368]">
-              <span className="text-[12px] font-medium">Hỏi đáp chưa giải</span>
-              <MessageSquare className="h-4 w-4" strokeWidth={1.75} />
-            </div>
-            <div className="mt-2 text-[22px] font-semibold tabular-nums text-[#202124]">
-              {inboxQuery.isLoading ? (
-                <Skeleton className="h-7 w-14" />
-              ) : (
-                inboxQuery.data?.totalElements ?? 0
-              )}
-            </div>
-          </Card>
-        )}
+        <Card
+          className="p-4 cursor-pointer hover:border-[#1D5CE5]"
+          onClick={() => navigate('/inbox')}
+        >
+          <div className="flex items-center justify-between text-[#5F6368]">
+            <span className="text-[12px] font-medium">Hỏi đáp chưa giải</span>
+            <MessageSquare className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div className="mt-2 text-[22px] font-semibold tabular-nums text-[#202124]">
+            {inboxQuery.isLoading ? (
+              <Skeleton className="h-7 w-14" />
+            ) : (
+              inboxQuery.data?.totalElements ?? 0
+            )}
+          </div>
+        </Card>
       </div>
 
       {isAdmin && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Card
-            className="p-4 cursor-pointer hover:border-[#1A73E8] flex items-center justify-between"
+            className="p-4 cursor-pointer hover:border-[#1D5CE5] flex items-center justify-between"
             onClick={() => navigate('/admin/topics')}
           >
             <div className="flex items-center gap-3">
-              <Tags className="h-5 w-5 text-[#1A73E8]" strokeWidth={1.75} />
+              <Tags className="h-5 w-5 text-[#1D5CE5]" strokeWidth={1.75} />
               <div>
                 <div className="text-[13px] font-medium text-[#202124]">
-                  Tổng số Topic
+                  Tổng số chuyên đề
                 </div>
                 <div className="text-[12px] text-[#5F6368]">
                   Quản lý danh mục chuyên đề phân cấp
@@ -508,22 +478,19 @@ export function DashboardPage() {
             </div>
           </Card>
           <Card
-            className="p-4 cursor-pointer hover:border-[#1A73E8] flex items-center justify-between"
-            onClick={() => navigate('/inbox')}
+            className="p-4 cursor-pointer hover:border-[#1D5CE5] flex items-center justify-between"
+            onClick={() => navigate('/admin/users')}
           >
             <div className="flex items-center gap-3">
-              <MessageSquare className="h-5 w-5 text-[#1A73E8]" strokeWidth={1.75} />
+              <Users className="h-5 w-5 text-[#1D5CE5]" strokeWidth={1.75} />
               <div>
                 <div className="text-[13px] font-medium text-[#202124]">
-                  Hỏi đáp chưa giải đáp
+                  Quản lý người dùng
                 </div>
                 <div className="text-[12px] text-[#5F6368]">
-                  Hộp thư câu hỏi từ học sinh
+                  Quản lý tài khoản học sinh, giáo viên và quyền truy cập
                 </div>
               </div>
-            </div>
-            <div className="text-[20px] font-semibold tabular-nums">
-              {inboxQuery.data?.totalElements ?? 0}
             </div>
           </Card>
         </div>

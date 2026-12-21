@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BookOpenCheck,
   ChevronDown,
   LogOut,
   Menu,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { authApi } from '@/api/auth.api';
 import { overviewApi } from '@/api/overview.api';
+import { VeduLogo } from '@/components/brand/VeduLogo';
 import { formatInitials, formatRoleLabel } from '@/lib/format';
 import { useAuthStore } from '@/store/authStore';
 import { useLayoutStore } from '@/store/layoutStore';
@@ -57,7 +57,7 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
     e.preventDefault();
     const clean = query.trim();
     if (!clean) {
-      toast.info('Nhập từ khóa hoặc mã #ID để tìm');
+      toast.info('Nhập từ khóa để tìm kiếm');
       return;
     }
     const numMatch = clean.match(/^#(\d+)$/);
@@ -103,14 +103,9 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
 
         <Link
           to="/dashboard"
-          className="flex items-center gap-2.5 text-[#202124] no-underline"
+          className="flex items-center no-underline"
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] bg-[#E8F0FE] text-[#1A73E8]">
-            <BookOpenCheck className="h-4.5 w-4.5" strokeWidth={1.9} />
-          </span>
-          <span className="text-[16px] font-semibold tracking-tight text-[#202124]">
-            ExamOcr
-          </span>
+          <VeduLogo variant="horizontal" size="sm" />
         </Link>
       </div>
 
@@ -127,8 +122,8 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm #ID, câu hỏi, đề thi..."
-            className="h-9 w-full rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] pl-9 pr-3 text-[13px] text-[#202124] placeholder:text-[#5F6368] focus:bg-white focus:border-[#1A73E8] focus:outline-none focus:ring-2 focus:ring-[#E8F0FE]"
+            placeholder="Tìm kiếm đề thi, câu hỏi..."
+            className="h-9 w-full rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] pl-9 pr-3 text-[13px] text-[#202124] placeholder:text-[#5F6368] focus:bg-white focus:border-[#1D5CE5] focus:outline-none focus:ring-2 focus:ring-[#EBF2FF]"
           />
         </div>
       </form>
@@ -143,7 +138,7 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
           >
             <MessageSquare className="h-4.5 w-4.5" strokeWidth={1.75} />
             {unresolvedCount > 0 && (
-              <span className="absolute right-1 top-1 min-w-[16px] h-4 rounded-[4px] bg-[#E8F0FE] px-1 text-center text-[10px] font-semibold leading-4 text-[#1A73E8]">
+              <span className="absolute right-1 top-1 min-w-[16px] h-4 rounded-[4px] bg-[#EBF2FF] px-1 text-center text-[10px] font-semibold leading-4 text-[#1D5CE5]">
                 {unresolvedCount > 99 ? '99+' : unresolvedCount}
               </span>
             )}
@@ -163,7 +158,7 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
                 className="h-7 w-7 rounded-full border border-[#DADCE0] object-cover"
               />
             ) : (
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E8F0FE] text-[12px] font-semibold text-[#1A73E8]">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#EBF2FF] text-[12px] font-semibold text-[#1D5CE5]">
                 {formatInitials(user?.fullName)}
               </span>
             )}

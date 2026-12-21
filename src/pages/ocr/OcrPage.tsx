@@ -38,7 +38,6 @@ import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import type { ContentVisibility } from '@/types/content';
 import type {
-  AiServiceJobLogResponse,
   OcrJobResponse,
   OcrJobStatus,
   OcrJobSummaryResponse,
@@ -79,8 +78,6 @@ export function OcrPage() {
   // Detail drawer
   const [selectedJob, setSelectedJob] = useState<OcrJobResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [jobLogs, setJobLogs] = useState<AiServiceJobLogResponse[] | null>(null);
-  const [loadingLogs, setLoadingLogs] = useState(false);
   const [importTitle, setImportTitle] = useState('');
   const [importSubject, setImportSubject] = useState('');
   const [importGrade, setImportGrade] = useState('');
@@ -169,8 +166,8 @@ export function OcrPage() {
 
       toast.success(
         job.status === 'SUCCEEDED'
-          ? 'OCR hoàn tất'
-          : 'Đã gửi tác vụ OCR vào hàng đợi',
+          ? 'Trích xuất đề thi hoàn tất'
+          : 'Đã tải tệp PDF lên, hệ thống đang xử lý',
       );
       await queryClient.invalidateQueries({ queryKey: ['ocr', 'jobs'] });
       await queryClient.invalidateQueries({ queryKey: ['exams'] });
@@ -181,23 +178,8 @@ export function OcrPage() {
     }
   };
 
-  const loadJobLogs = async (jobId: string) => {
-    if (!isAdmin) return;
-    setLoadingLogs(true);
-    try {
-      const logs = await ocrApi.getJobLogs(jobId, 100);
-      setJobLogs(logs);
-    } catch (err) {
-      toast.error(toAppApiError(err).message);
-      setJobLogs([]);
-    } finally {
-      setLoadingLogs(false);
-    }
-  };
-
   const openDetail = async (jobId: string) => {
     setLoadingDetail(true);
-    setJobLogs(null);
     try {
       const detail = await ocrApi.getJob(jobId);
       setSelectedJob(detail);
@@ -261,7 +243,7 @@ export function OcrPage() {
         setSelectedJob(null);
       }
       setDeletingJob(null);
-      toast.success('Đã xóa lịch sử OCR');
+      toast.success('Đã xóa lịch sử nhập đề');
       await queryClient.invalidateQueries({ queryKey: ['ocr', 'jobs'] });
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -273,7 +255,7 @@ export function OcrPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-[#202124]">OCR PDF</h1>
+        <h1 className="text-[20px] font-semibold text-[#202124]">Nhập đề từ PDF</h1>
         <Button
           variant="secondary"
           icon={<RefreshCw className="h-4 w-4" strokeWidth={1.75} />}
@@ -286,7 +268,7 @@ export function OcrPage() {
       </div>
 
       <Card>
-        <CardHeader title="Tạo tác vụ OCR" />
+        <CardHeader title="Trích xuất đề thi từ tệp PDF" />
         <form onSubmit={handleSubmitOcr} className="p-4 space-y-4">
           <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
             <button
@@ -333,7 +315,7 @@ export function OcrPage() {
                   value={sourceFileId}
                   onChange={(e) => setSourceFileId(e.target.value)}
                 >
-                  <option value="">Chọn tệp EXAM_DOCUMENT</option>
+                  <option value="">Chọn tệp đề thi PDF</option>
                   {(existingPdfsQuery.data?.items ?? []).map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.originalFilename}
@@ -345,14 +327,14 @@ export function OcrPage() {
 
             <div className="lg:col-span-2">
               <Select
-                label="Chế độ OCR"
+                label="Chế độ trích xuất"
                 value={configCode}
                 onChange={(e) => setConfigCode(e.target.value)}
               >
                 <option value="">
                   {defaultCfg
                     ? `Mặc định (${defaultCfg.name})`
-                    : 'Mặc định (AI Service)'}
+                    : 'Mặc định'}
                 </option>
                 {catalogOptions.map((cfg) => (
                   <option key={cfg.code} value={cfg.code}>
@@ -381,7 +363,7 @@ export function OcrPage() {
                   checked={autoImport}
                   onChange={(e) => setAutoImport(e.target.checked)}
                 />
-                Tự động tạo Đề thi nháp
+                Tự động tạo đề thi sau khi xử lý
               </label>
               <label className="inline-flex items-center gap-2 text-[13px] text-[#202124]">
                 <input
@@ -389,7 +371,7 @@ export function OcrPage() {
                   checked={syncMode}
                   onChange={(e) => setSyncMode(e.target.checked)}
                 />
-                Chạy đồng bộ
+                Chờ nhận kết quả ngay
               </label>
             </div>
 
@@ -399,7 +381,7 @@ export function OcrPage() {
               loading={submittingJob}
               icon={<FileUp className="h-4 w-4" strokeWidth={1.75} />}
             >
-              Gửi OCR
+              Trích xuất đề thi
             </Button>
           </div>
         </form>
@@ -439,7 +421,7 @@ export function OcrPage() {
           </div>
         ) : !jobsQuery.data || jobsQuery.data.items.length === 0 ? (
           <EmptyState
-            title="Chưa có lịch sử OCR"
+            title="Chưa có lịch sử nhập đề từ PDF"
             icon={<ScanText className="h-7 w-7" strokeWidth={1.5} />}
           />
         ) : (
@@ -448,7 +430,7 @@ export function OcrPage() {
               <TableHead>
                 <tr>
                   <TableHeaderCell>Tệp PDF</TableHeaderCell>
-                  <TableHeaderCell>{isAdmin ? 'Cấu hình / Model' : 'Chế độ OCR'}</TableHeaderCell>
+                  <TableHeaderCell>Chế độ trích xuất</TableHeaderCell>
                   <TableHeaderCell>Trạng thái</TableHeaderCell>
                   <TableHeaderCell>Thời gian / Tokens</TableHeaderCell>
                   <TableHeaderCell>Đề thi</TableHeaderCell>
@@ -557,7 +539,7 @@ export function OcrPage() {
       <Drawer
         open={Boolean(selectedJob) || loadingDetail}
         onClose={() => setSelectedJob(null)}
-        title={selectedJob?.sourceFilename || 'Chi tiết tác vụ OCR'}
+        title={selectedJob?.sourceFilename || 'Chi tiết nhập đề từ PDF'}
         size="xl"
       >
         {loadingDetail ? (
@@ -608,7 +590,7 @@ export function OcrPage() {
               {selectedJob.status === 'SUCCEEDED' &&
                 !selectedJob.importedExamId && (
                   <Card>
-                    <CardHeader title="Import thành Đề thi" />
+                    <CardHeader title="Lưu thành đề thi" />
                     <form
                       onSubmit={handleImportExam}
                       className="p-4 space-y-3"
@@ -618,7 +600,7 @@ export function OcrPage() {
                           label="Tiêu đề ghi đè"
                           value={importTitle}
                           onChange={(e) => setImportTitle(e.target.value)}
-                          placeholder="Giữ theo OCR"
+                          placeholder="Giữ nguyên tiêu đề từ tài liệu"
                         />
                         <Select
                           label="Hiển thị"
@@ -651,7 +633,7 @@ export function OcrPage() {
                           variant="primary"
                           loading={importingExam}
                         >
-                          Import Đề thi
+                          Lưu đề thi
                         </Button>
                       </div>
                     </form>
@@ -661,7 +643,7 @@ export function OcrPage() {
               {selectedJob.importedExamId && (
                 <div className="flex items-center justify-between rounded-[8px] border border-[#E6F4EA] bg-[#E6F4EA]/70 p-3.5">
                   <span className="text-[13px] font-medium text-[#137333]">
-                    Đã import thành đề thi
+                    Đã lưu thành đề thi
                   </span>
                   <Button
                     size="sm"
@@ -674,79 +656,11 @@ export function OcrPage() {
                 </div>
               )}
 
-              {isAdmin && (
-                <Card>
-                  <CardHeader
-                    title="Nhật ký xử lý AI"
-                    action={
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={loadingLogs}
-                        icon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                        onClick={() => loadJobLogs(selectedJob.id)}
-                      >
-                        {jobLogs === null ? 'Tải nhật ký' : 'Làm mới'}
-                      </Button>
-                    }
-                  />
-                  {jobLogs !== null && (
-                    jobLogs.length === 0 ? (
-                      <div className="p-4 text-[13px] text-[#5F6368]">
-                        Chưa có nhật ký xử lý từ AI Service.
-                      </div>
-                    ) : (
-                      <TableContainer>
-                        <TableHead>
-                          <tr>
-                            <TableHeaderCell>Bước</TableHeaderCell>
-                            <TableHeaderCell>Trạng thái</TableHeaderCell>
-                            <TableHeaderCell>Lần thử</TableHeaderCell>
-                            <TableHeaderCell>Thời lượng</TableHeaderCell>
-                            <TableHeaderCell>Tokens</TableHeaderCell>
-                            <TableHeaderCell>Thời điểm</TableHeaderCell>
-                          </tr>
-                        </TableHead>
-                        <tbody>
-                          {jobLogs.map((log) => (
-                            <TableRow key={log.id}>
-                              <TableCell className="font-mono text-[12px]">{log.step}</TableCell>
-                              <TableCell>
-                                <Badge tone={log.status === 'FAILED' ? 'danger' : 'neutral'}>
-                                  {log.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="tabular-nums text-[12px]">
-                                {log.attempt ?? 1}
-                              </TableCell>
-                              <TableCell className="tabular-nums text-[12px]">
-                                {formatDurationMs(log.duration_ms)}
-                              </TableCell>
-                              <TableCell className="tabular-nums text-[12px]">
-                                {log.tokens_in ?? 0} / {log.tokens_out ?? 0}
-                              </TableCell>
-                              <TableCell className="text-[12px] text-[#5F6368] whitespace-nowrap">
-                                {formatDateTime(log.created_at)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </tbody>
-                      </TableContainer>
-                    )
-                  )}
-                </Card>
-              )}
-
-              <div>
-                <div className="mb-1.5 text-[13px] font-medium text-[#202124]">
-                  Raw JSON Output
+              {selectedJob.errorMessage && (
+                <div className="rounded-[6px] border border-[#FCE8E6] bg-[#FCE8E6] p-3 text-[13px] text-[#C5221F]">
+                  {selectedJob.errorMessage}
                 </div>
-                <pre className="max-h-[380px] overflow-auto rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3 font-mono text-[12px]">
-                  {selectedJob.rawOutput
-                    ? JSON.stringify(selectedJob.rawOutput, null, 2)
-                    : 'Chưa có dữ liệu'}
-                </pre>
-              </div>
+              )}
             </div>
           )
         )}
@@ -756,8 +670,8 @@ export function OcrPage() {
         open={Boolean(deletingJob)}
         onClose={() => setDeletingJob(null)}
         onConfirm={handleDeleteConfirm}
-        title="Xóa bản ghi OCR"
-        message={`Xóa lịch sử OCR "${deletingJob?.sourceFilename}"? Đề thi đã import và tệp PDF gốc vẫn được giữ nguyên.`}
+        title="Xóa lịch sử nhập đề"
+        message={`Xóa lịch sử nhập đề "${deletingJob?.sourceFilename}"? Đề thi đã lưu và tệp PDF gốc vẫn được giữ nguyên.`}
         confirmLabel="Xóa"
         loading={deletingBusy}
       />

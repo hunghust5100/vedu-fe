@@ -9,12 +9,19 @@
   --text-secondary: #5f6368;
   --text-disabled: #9aa0a6;
 
-  /* Single restrained accent: Light Blue + Google Blue */
-  --accent: #1a73e8;
-  --accent-hover: #1557b0;
-  --accent-soft: #e8f0fe;
-  --accent-soft-hover: #d2e3fc;
-  --accent-border: #aecbfa;
+  /* vEdu Brand Accent Palette */
+  --accent: #1d5ce5;
+  --accent-hover: #1648b8;
+  --accent-soft: #ebf2ff;
+  --accent-soft-hover: #d8e6ff;
+  --accent-border: #b4cefc;
+
+  /* Brand Identity Extensions */
+  --brand-cyan: #06b6d4;
+  --brand-gold: #f59e0b;
+  --brand-gold-soft: #fef3c7;
+  --brand-navy: #0f172a;
+  --brand-gradient: linear-gradient(135deg, #1d5ce5 0%, #06b6d4 100%);
 
   /* Restrained semantic states (badges & inline indicators) */
   --success: #137333;

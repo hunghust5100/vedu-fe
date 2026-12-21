@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { Footer } from './Footer';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
@@ -23,7 +22,6 @@ export function AppShell() {
               <Outlet />
             </div>
           </main>
-          <Footer />
         </div>
       </div>
     </div>

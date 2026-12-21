@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/components/routing/AuthGuard';
 import { RoleGuard } from '@/components/routing/RoleGuard';
@@ -24,6 +24,7 @@ import { ExamSessionsPage } from '@/pages/exam-sessions/ExamSessionsPage';
 import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
 import { ExamsPage } from '@/pages/exams/ExamsPage';
 import { FilesPage } from '@/pages/files/FilesPage';
+import { LandingPage } from '@/pages/landing/LandingPage';
 import { GradingAttemptPage } from '@/pages/grading/GradingAttemptPage';
 import { GradingQueuePage } from '@/pages/grading/GradingQueuePage';
 import { QuestionFirstGradingPage } from '@/pages/grading/QuestionFirstGradingPage';
@@ -37,13 +38,13 @@ import { QuestionsPage } from '@/pages/questions/QuestionsPage';
 export function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
       <Route element={<AuthGuard />}>
         <Route path="/attempts/:id/take" element={<AttemptTakePage />} />
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/classrooms" element={<ClassroomsPage />} />

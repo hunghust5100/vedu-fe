@@ -173,7 +173,7 @@ export function formatFileCategory(category?: string | null): string {
     case 'EXAM_DOCUMENT':
       return 'PDF Đề thi';
     case 'OCR_IMAGE':
-      return 'Ảnh OCR';
+      return 'Ảnh trích xuất đề';
     case 'MEDIA_IMAGE':
       return 'Ảnh nội dung';
     case 'MEDIA_AUDIO':

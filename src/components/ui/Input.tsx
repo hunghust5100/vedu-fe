@@ -46,7 +46,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             className={cn(
               'w-full h-9 rounded-[6px] border bg-white text-[14px] text-[#202124] placeholder:text-[#9AA0A6] transition-colors',
-              'focus:outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#E8F0FE]',
+              'focus:outline-none focus:border-[#1D5CE5] focus:ring-2 focus:ring-[#EBF2FF]',
               'disabled:bg-[#F8F9FA] disabled:text-[#5F6368] disabled:cursor-not-allowed',
               error
                 ? 'border-[#C5221F] focus:border-[#C5221F] focus:ring-[#FCE8E6]'

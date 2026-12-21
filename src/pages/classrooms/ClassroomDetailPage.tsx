@@ -1360,7 +1360,7 @@ export function ClassroomDetailPage() {
             required
             value={memberIdentifier}
             onChange={(e) => setMemberIdentifier(e.target.value)}
-            placeholder="student@exam.local"
+            placeholder="hocsinh@email.com"
           />
           <Select
             label="Vai trò trong lớp"

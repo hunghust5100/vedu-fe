@@ -1,5 +1,4 @@
 import {
-  Activity,
   BarChart3,
   BookOpen,
   CheckSquare,
@@ -110,7 +109,7 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         id: 'ocr',
-        label: 'OCR PDF',
+        label: 'Nhập đề từ PDF',
         to: '/ocr',
         icon: ScanText,
         roles: ['ADMIN', 'TEACHER'],
@@ -142,11 +141,11 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     id: 'admin',
-    title: 'Hệ thống',
+    title: 'Quản trị',
     items: [
       {
         id: 'topics',
-        label: 'Topic',
+        label: 'Chuyên đề',
         to: '/admin/topics',
         icon: Tags,
         roles: ['ADMIN'],
@@ -156,13 +155,6 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Người dùng',
         to: '/admin/users',
         icon: Users,
-        roles: ['ADMIN'],
-      },
-      {
-        id: 'outbox',
-        label: 'Outbox',
-        to: '/admin/outbox',
-        icon: Activity,
         roles: ['ADMIN'],
       },
     ],

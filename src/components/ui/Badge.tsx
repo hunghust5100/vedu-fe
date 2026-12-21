@@ -10,7 +10,7 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-[#F1F3F4] text-[#5F6368]',
-  blue: 'bg-[#E8F0FE] text-[#1A73E8]',
+  blue: 'bg-[#EBF2FF] text-[#1D5CE5]',
   success: 'bg-[#E6F4EA] text-[#137333]',
   warning: 'bg-[#FEF7E0] text-[#B06000]',
   danger: 'bg-[#FCE8E6] text-[#C5221F]',

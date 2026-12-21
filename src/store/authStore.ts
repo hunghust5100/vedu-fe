@@ -40,7 +40,7 @@ export const useAuthStore = create<AuthState>()(
         }),
     }),
     {
-      name: 'examocr.auth',
+      name: 'vedu.auth',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         accessToken: state.accessToken,

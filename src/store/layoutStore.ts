@@ -16,7 +16,7 @@ export const useLayoutStore = create<LayoutState>()(
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
     }),
     {
-      name: 'examocr.layout',
+      name: 'vedu.layout',
       storage: createJSONStorage(() => localStorage),
     },
   ),
