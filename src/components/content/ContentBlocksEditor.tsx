@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Film,
   ImagePlus,
   Loader2,
+  Pencil,
   Sigma,
   Table2,
   Trash2,
@@ -211,10 +213,12 @@ export function ContentBlocksEditor({
   placeholder,
 }: ContentBlocksEditorProps) {
   const { textValue, attachments } = splitBlocks(value);
+  const [editing, setEditing] = useState(false);
   const [mathOpen, setMathOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const mathBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -224,16 +228,64 @@ export function ContentBlocksEditor({
   const valueRef = useRef(value);
   valueRef.current = value;
 
+  const hasContent = textValue.trim().length > 0 || attachments.length > 0;
+
+  // Auto-focus textarea when entering edit mode
+  useEffect(() => {
+    if (!editing) return;
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    });
+  }, [editing]);
+
   // Auto-resize textarea height
   useEffect(() => {
+    if (!editing) return;
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
     const minH = compact ? 34 : 84;
     el.style.height = `${Math.max(el.scrollHeight, minH)}px`;
-  }, [textValue, compact]);
+  }, [textValue, compact, editing]);
 
-  // Close formula popover on outside click / Escape (without closing parent modal)
+  // Exit edit mode on outside click (while not uploading)
+  useEffect(() => {
+    if (!editing) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (uploading) return;
+      const target = e.target as Node;
+      if (containerRef.current?.contains(target)) return;
+      setMathOpen(false);
+      setEditing(false);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => document.removeEventListener('mousedown', handleMouseDown);
+  }, [editing, uploading]);
+
+  // Escape closes formula popover first, then exits edit mode (without closing parent Modal)
+  useEffect(() => {
+    if (!editing) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (mathOpen) {
+        e.stopPropagation();
+        e.preventDefault();
+        setMathOpen(false);
+      } else {
+        e.stopPropagation();
+        e.preventDefault();
+        setEditing(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
+  }, [editing, mathOpen]);
+
+  // Close formula popover on outside click inside container
   useEffect(() => {
     if (!mathOpen) return;
     const handleMouseDown = (e: MouseEvent) => {
@@ -246,19 +298,8 @@ export function ContentBlocksEditor({
       }
       setMathOpen(false);
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        e.preventDefault();
-        setMathOpen(false);
-      }
-    };
     document.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('keydown', handleKey, true);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('keydown', handleKey, true);
-    };
+    return () => document.removeEventListener('mousedown', handleMouseDown);
   }, [mathOpen]);
 
   const setTextValue = (nextText: string) => {
@@ -348,6 +389,7 @@ export function ContentBlocksEditor({
     setIsDragOver(false);
     const file = e.dataTransfer?.files?.[0];
     if (!file) return;
+    setEditing(true);
     if (file.type.startsWith('image/')) {
       void uploadMediaFile(file, 'image');
     } else if (!compact && file.type.startsWith('audio/')) {
@@ -505,9 +547,81 @@ export function ContentBlocksEditor({
     </>
   );
 
-  if (compact) {
+  if (!editing) {
     return (
       <div className="space-y-1.5">
+        {label && (
+          <span
+            className={cn(
+              'block',
+              compact
+                ? 'text-[12px] font-medium text-[#5F6368]'
+                : 'text-[13px] font-semibold text-[#202124]',
+            )}
+          >
+            {label}
+          </span>
+        )}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setEditing(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setEditing(true);
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragOver(true);
+          }}
+          onDragLeave={() => setIsDragOver(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'group relative flex items-start justify-between gap-2 border transition-colors cursor-text',
+            compact
+              ? 'min-h-[38px] rounded-[6px] px-3 py-1.5'
+              : 'min-h-[56px] rounded-[8px] px-3.5 py-2.5',
+            isDragOver
+              ? 'border-[#1D5CE5] bg-[#EBF2FF]/25'
+              : 'border-[#EAECEF] bg-[#FAFBFD]/60 hover:border-[#AECBFA] hover:bg-white',
+          )}
+        >
+          <div className="min-w-0 flex-1 pointer-events-none">
+            {hasContent ? (
+              <ContentBlocksRenderer
+                blocks={sanitizeContentBlocks(value, {
+                  keepResolvedUrls: true,
+                })}
+                compact={compact}
+              />
+            ) : (
+              <span
+                className={cn(
+                  'text-[#80868B]',
+                  compact ? 'text-[13px]' : 'text-[14px]',
+                )}
+              >
+                {placeholder ||
+                  (compact
+                    ? 'Nhấn để nhập...'
+                    : 'Nhấn để nhập nội dung...')}
+              </span>
+            )}
+          </div>
+          <Pencil
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#80868B] opacity-0 transition-opacity group-hover:opacity-100"
+            strokeWidth={1.75}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (compact) {
+    return (
+      <div ref={containerRef} className="space-y-1.5">
         {label && (
           <span className="block text-[12px] font-medium text-[#5F6368]">
             {label}
@@ -562,6 +676,17 @@ export function ContentBlocksEditor({
               ) : (
                 <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
               )}
+            </button>
+            <button
+              type="button"
+              title="Xong"
+              onClick={() => {
+                setMathOpen(false);
+                setEditing(false);
+              }}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#137333] hover:bg-[#E6F4EA] cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
             {mathPopover}
           </div>
@@ -618,7 +743,7 @@ export function ContentBlocksEditor({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div ref={containerRef} className="space-y-1.5">
       {label && (
         <span className="block text-[13px] font-semibold text-[#202124]">
           {label}
@@ -697,9 +822,22 @@ export function ContentBlocksEditor({
             {mathPopover}
           </div>
 
-          <span className="hidden sm:inline text-[11px] text-[#80868B]">
-            Gõ $...$ cho toán · Ctrl+V dán ảnh
-          </span>
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="hidden sm:inline text-[11px] text-[#80868B]">
+              Gõ $...$ · Ctrl+V dán ảnh
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setMathOpen(false);
+                setEditing(false);
+              }}
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-[#137333] hover:bg-[#E6F4EA] cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" strokeWidth={2} />
+              Xong
+            </button>
+          </div>
         </div>
 
         {/* Blank chips for Drag & Drop */}

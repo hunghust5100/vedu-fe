@@ -22,7 +22,6 @@ import type {
   CreateQuestionRequest,
   DragDropBlank,
   EssayPart,
-  EssayRubricItem,
   QuestionAnswer,
   QuestionDifficulty,
   QuestionOption,
@@ -195,9 +194,7 @@ export function QuestionForm({
       ? Boolean(initial.payload.trimWhitespace ?? true)
       : true,
   );
-  const [showSaOptions, setShowSaOptions] = useState(
-    Boolean(saUnit || saTolerance || saAcceptable || saCaseSensitive),
-  );
+  const [showSaOptions, setShowSaOptions] = useState(false);
 
   // ESSAY
   const [essayMaxWords, setEssayMaxWords] = useState(
@@ -208,11 +205,6 @@ export function QuestionForm({
   const [essayParts, setEssayParts] = useState<EssayPart[]>(
     initial?.payload.type === 'ESSAY' && initial.payload.parts
       ? initial.payload.parts
-      : [],
-  );
-  const [essayRubric, setEssayRubric] = useState<EssayRubricItem[]>(
-    initial?.payload.type === 'ESSAY' && initial.payload.rubric
-      ? initial.payload.rubric
       : [],
   );
   const [essayAnswerBlocks, setEssayAnswerBlocks] = useState<ContentBlock[]>(
@@ -380,16 +372,14 @@ export function QuestionForm({
             source: p.source ?? null,
           };
         });
-      const normalizedRubric = essayRubric
-        .filter((r) => sanitizeContentBlocks(r.criterion).length > 0)
-        .map((r) => ({
-          criterion: sanitizeContentBlocks(r.criterion),
-          points: r.points ?? null,
-        }));
       builtPayload = {
         type: 'ESSAY',
         parts: normalizedParts,
-        rubric: normalizedRubric,
+        // Preserve existing rubric silently; UI stays free of points/rubric clutter
+        rubric:
+          initial?.payload.type === 'ESSAY' && initial.payload.rubric
+            ? initial.payload.rubric
+            : [],
         maxWords: essayMaxWords ? Number(essayMaxWords) : null,
       };
       const cleanEssayAns = sanitizeContentBlocks(essayAnswerBlocks);
@@ -609,6 +599,63 @@ export function QuestionForm({
               );
             })}
           </div>
+        </div>
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#5F6368] hover:text-[#202124] cursor-pointer"
+          >
+            {showAdvanced ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+            Tùy chọn nâng cao
+          </button>
+
+          {showAdvanced && (
+            <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-[#EAECEF] pt-3">
+              <Input
+                label="Môn học"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Tự lấy từ Topic"
+              />
+              <Input
+                label="Khối / Lớp"
+                value={grade}
+                onChange={(e) => setGrade(e.target.value)}
+                placeholder="12"
+              />
+              <Input
+                label="Thẻ (tags)"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="ham-so, cuc-tri"
+              />
+              <Select
+                label="Trạng thái"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as QuestionStatus)}
+              >
+                <option value="ACTIVE">Hoạt động</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="ARCHIVED">Lưu trữ</option>
+              </Select>
+              <Select
+                label="Hiển thị"
+                value={visibility}
+                onChange={(e) =>
+                  setVisibility(e.target.value as ContentVisibility)
+                }
+              >
+                <option value="PUBLIC">Công khai</option>
+                <option value="PRIVATE">Riêng tư</option>
+              </Select>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1164,19 +1211,6 @@ export function QuestionForm({
             >
               Thêm ý nhỏ
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Plus className="h-3.5 w-3.5" />}
-              onClick={() =>
-                setEssayRubric([
-                  ...essayRubric,
-                  { criterion: [{ type: 'text', text: '' }], points: null },
-                ])
-              }
-            >
-              Thêm biểu điểm
-            </Button>
             <Input
               containerClassName="w-36 ml-auto"
               type="number"
@@ -1188,112 +1222,38 @@ export function QuestionForm({
           </div>
 
           {essayParts.map((part, idx) => (
-            <div
-              key={idx}
-              className="rounded-[8px] border border-[#EAECEF] bg-[#FAFBFD] p-3 space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Input
-                    containerClassName="w-20 shrink-0"
-                    placeholder="Ý (a, b)"
-                    value={part.label}
-                    onChange={(e) => {
-                      const next = [...essayParts];
-                      next[idx] = { ...part, label: e.target.value };
-                      setEssayParts(next);
-                    }}
-                  />
-                  <Input
-                    containerClassName="w-24 shrink-0"
-                    type="number"
-                    step="0.25"
-                    placeholder="Điểm"
-                    value={part.points ?? ''}
-                    onChange={(e) => {
-                      const next = [...essayParts];
-                      next[idx] = {
-                        ...part,
-                        points: e.target.value ? Number(e.target.value) : null,
-                      };
-                      setEssayParts(next);
-                    }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEssayParts(essayParts.filter((_, i) => i !== idx))
-                  }
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                </button>
-              </div>
-              <ContentBlocksEditor
-                value={part.content}
-                compact
-                visibility={visibility}
-                placeholder={`Nội dung ý ${part.label}...`}
-                onChange={(blocks) => {
-                  const next = [...essayParts];
-                  next[idx] = { ...part, content: blocks };
-                  setEssayParts(next);
-                }}
-              />
-              <ContentBlocksEditor
-                label={`Đáp án ý ${part.label}`}
-                value={part.answer ?? []}
-                compact
-                visibility={visibility}
-                onChange={(blocks) => {
-                  const next = [...essayParts];
-                  next[idx] = { ...part, answer: blocks };
-                  setEssayParts(next);
-                }}
-              />
-            </div>
-          ))}
-
-          {essayRubric.map((item, idx) => (
-            <div
-              key={idx}
-              className="flex items-start gap-2 rounded-[8px] border border-[#EAECEF] bg-[#FAFBFD] p-2.5"
-            >
-              <Input
-                containerClassName="w-24 shrink-0"
-                type="number"
-                step="0.25"
-                placeholder="Điểm"
-                value={item.points ?? ''}
+            <div key={idx} className="flex items-start gap-2">
+              <input
+                type="text"
+                placeholder="a)"
+                value={part.label}
                 onChange={(e) => {
-                  const next = [...essayRubric];
-                  next[idx] = {
-                    ...item,
-                    points: e.target.value ? Number(e.target.value) : null,
-                  };
-                  setEssayRubric(next);
+                  const next = [...essayParts];
+                  next[idx] = { ...part, label: e.target.value };
+                  setEssayParts(next);
                 }}
+                className="mt-0.5 h-9 w-12 shrink-0 rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] px-1 text-center font-mono text-[13px] font-semibold text-[#3C4043]"
               />
               <div className="min-w-0 flex-1">
                 <ContentBlocksEditor
-                  value={item.criterion}
+                  value={part.content}
                   compact
                   visibility={visibility}
-                  placeholder="Tiêu chí chấm điểm..."
+                  placeholder={`Nội dung ${part.label})...`}
                   onChange={(blocks) => {
-                    const next = [...essayRubric];
-                    next[idx] = { ...item, criterion: blocks };
-                    setEssayRubric(next);
+                    const next = [...essayParts];
+                    next[idx] = { ...part, content: blocks };
+                    setEssayParts(next);
                   }}
                 />
               </div>
               <button
                 type="button"
+                title="Xóa ý nhỏ"
                 onClick={() =>
-                  setEssayRubric(essayRubric.filter((_, i) => i !== idx))
+                  setEssayParts(essayParts.filter((_, i) => i !== idx))
                 }
-                className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
+                className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#5F6368] hover:bg-[#FCE8E6] hover:text-[#C5221F] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} />
               </button>
@@ -1313,34 +1273,9 @@ export function QuestionForm({
         </div>
       )}
 
-      {/* Collapsible Solution & Advanced options */}
-      <div className="space-y-3 border-t border-[#EAECEF] pt-3">
-        <div className="flex flex-wrap items-center gap-4">
-          {!showSolution && (
-            <button
-              type="button"
-              onClick={() => setShowSolution(true)}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-[#1D5CE5] hover:underline cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm lời giải chi tiết
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowAdvanced((v) => !v)}
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#5F6368] hover:text-[#202124] cursor-pointer"
-          >
-            {showAdvanced ? (
-              <ChevronDown className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
-            )}
-            Tùy chọn nâng cao
-          </button>
-        </div>
-
-        {showSolution && (
+      {/* Collapsible Solution */}
+      <div className="border-t border-[#EAECEF] pt-3">
+        {showSolution ? (
           <ContentBlocksEditor
             label="Lời giải chi tiết"
             value={solution}
@@ -1349,48 +1284,15 @@ export function QuestionForm({
             visibility={visibility}
             placeholder="Nhập hướng dẫn giải (tùy chọn)..."
           />
-        )}
-
-        {showAdvanced && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-[8px] border border-[#EAECEF] bg-[#FAFBFD] p-3.5">
-            <Input
-              label="Môn học"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Tự lấy từ Topic"
-            />
-            <Input
-              label="Khối / Lớp"
-              value={grade}
-              onChange={(e) => setGrade(e.target.value)}
-              placeholder="12"
-            />
-            <Input
-              label="Thẻ (tags)"
-              value={tagsText}
-              onChange={(e) => setTagsText(e.target.value)}
-              placeholder="ham-so, cuc-tri"
-            />
-            <Select
-              label="Trạng thái"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as QuestionStatus)}
-            >
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="ARCHIVED">Lưu trữ</option>
-            </Select>
-            <Select
-              label="Hiển thị"
-              value={visibility}
-              onChange={(e) =>
-                setVisibility(e.target.value as ContentVisibility)
-              }
-            >
-              <option value="PUBLIC">Công khai</option>
-              <option value="PRIVATE">Riêng tư</option>
-            </Select>
-          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowSolution(true)}
+            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#1D5CE5] hover:underline cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Thêm lời giải chi tiết
+          </button>
         )}
       </div>
 

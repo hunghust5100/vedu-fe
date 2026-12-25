@@ -426,7 +426,7 @@ export function InteractiveQuestionCard({
               {payload.parts.map((part) => (
                 <div key={part.label} className="space-y-1">
                   <div className="flex items-center gap-2 text-[13px] font-semibold">
-                    <span>Ý {part.label}</span>
+                    <span>{part.label})</span>
                     {part.points !== null && part.points !== undefined && (
                       <Badge tone="neutral">{part.points} đ</Badge>
                     )}

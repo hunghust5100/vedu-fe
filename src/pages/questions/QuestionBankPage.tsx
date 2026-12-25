@@ -35,6 +35,7 @@ import { toast } from '@/store/toastStore';
 import type { ContentBlock, ContentVisibility } from '@/types/content';
 import type {
   CreateQuestionRequest,
+  QuestionDifficulty,
   QuestionResponse,
   QuestionStatus,
   QuestionType,
@@ -120,6 +121,9 @@ export function QuestionBankPage() {
   const [deletingGroup, setDeletingGroup] =
     useState<QuestionGroupResponse | null>(null);
   const [deletingGroupBusy, setDeletingGroupBusy] = useState(false);
+
+  // Quick inline update busy map
+  const [updatingIds, setUpdatingIds] = useState<Record<string, boolean>>({});
 
   const qFilterCount = [
     qType,
@@ -245,6 +249,77 @@ export function QuestionBankPage() {
       toast.error(toAppApiError(err).message);
     } finally {
       setSavingQuestion(false);
+    }
+  };
+
+  const handleQuickUpdateQuestion = async (
+    q: QuestionResponse,
+    patch: { difficulty?: QuestionDifficulty | null; topicId?: string | null },
+  ) => {
+    setUpdatingIds((prev) => ({ ...prev, [q.id]: true }));
+    try {
+      const nextDifficulty =
+        'difficulty' in patch ? patch.difficulty : q.difficulty;
+      const nextTopicId =
+        'topicId' in patch ? patch.topicId : (q.topic?.id ?? null);
+      const updated = await questionsApi.updateQuestion(q.id, {
+        type: q.type,
+        content: sanitizeContentBlocks(q.content),
+        payload: q.payload,
+        answer: q.answer,
+        solution: q.solution ? sanitizeContentBlocks(q.solution) : null,
+        defaultPoints: q.defaultPoints,
+        subject:
+          'topicId' in patch && patch.topicId ? null : (q.subject ?? null),
+        grade: q.grade,
+        difficulty: nextDifficulty,
+        topicId: nextTopicId,
+        tags: q.tags,
+        status: q.status,
+        visibility: q.visibility,
+        sourceMeta: q.sourceMeta,
+        ocrFlags: q.ocrFlags,
+      });
+      if (viewingQuestion?.id === updated.id) {
+        setViewingQuestion(updated);
+      }
+      await invalidateQuestions();
+      toast.success(`Đã cập nhật ID ${updated.numericId}`);
+    } catch (err) {
+      toast.error(toAppApiError(err).message);
+    } finally {
+      setUpdatingIds((prev) => ({ ...prev, [q.id]: false }));
+    }
+  };
+
+  const handleQuickUpdateGroupTopic = async (
+    g: QuestionGroupResponse,
+    nextTopicId: string | null,
+  ) => {
+    setUpdatingIds((prev) => ({ ...prev, [g.id]: true }));
+    try {
+      const updated = await questionGroupsApi.updateGroup(g.id, {
+        label: g.label,
+        title: g.title,
+        introduction: sanitizeContentBlocks(g.introduction),
+        defaultPoints: g.defaultPoints,
+        subject: nextTopicId ? null : g.subject,
+        grade: g.grade,
+        topicId: nextTopicId,
+        tags: g.tags,
+        sourceMeta: g.sourceMeta,
+        status: g.status,
+        visibility: g.visibility,
+      });
+      if (viewingGroup?.id === updated.id) {
+        setViewingGroup(updated);
+      }
+      await invalidateGroups();
+      toast.success(`Đã cập nhật nhóm ID ${updated.numericId}`);
+    } catch (err) {
+      toast.error(toAppApiError(err).message);
+    } finally {
+      setUpdatingIds((prev) => ({ ...prev, [g.id]: false }));
     }
   };
 
@@ -630,6 +705,10 @@ export function QuestionBankPage() {
                   key={q.id}
                   question={q}
                   canModify={canModify(q.ownerId)}
+                  updating={Boolean(updatingIds[q.id])}
+                  onQuickUpdate={(patch) =>
+                    void handleQuickUpdateQuestion(q, patch)
+                  }
                   onView={() => openViewQuestion(q)}
                   onEdit={() => openEditQuestion(q)}
                   onClone={() => void handleCloneQuestion(q.id)}
@@ -751,6 +830,10 @@ export function QuestionBankPage() {
                   key={g.id}
                   group={g}
                   canModify={canModify(g.ownerId)}
+                  updating={Boolean(updatingIds[g.id])}
+                  onQuickUpdateTopic={(topicId) =>
+                    void handleQuickUpdateGroupTopic(g, topicId)
+                  }
                   onViewDetail={() => setViewingGroup(g)}
                   onQuickEdit={() => openQuickEditGroup(g)}
                   onOpenManagePage={() => navigate(`/question-groups/${g.id}`)}
@@ -783,20 +866,7 @@ export function QuestionBankPage() {
       >
         {viewingQuestion && (
           <div className="space-y-5">
-            <div className="space-y-3">
-              <QuestionRenderer question={viewingQuestion} showAnswerDefault />
-              {canModify(viewingQuestion.ownerId) && (
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => openEditQuestion(viewingQuestion)}
-                  >
-                    Chỉnh sửa
-                  </Button>
-                </div>
-              )}
-            </div>
+            <QuestionRenderer question={viewingQuestion} showAnswerDefault />
 
             <div className="border-t border-[#DADCE0] pt-4 space-y-3">
               <h4 className="text-[14px] font-semibold text-[#202124]">

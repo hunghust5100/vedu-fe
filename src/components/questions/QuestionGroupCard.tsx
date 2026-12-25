@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { ContentBlocksRenderer } from '@/components/content/ContentBlocksRenderer';
 import { QuestionRenderer } from '@/components/content/QuestionRenderer';
+import { TopicTreeSelect } from '@/components/content/TopicTreeSelect';
 import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,8 @@ import type { QuestionGroupResponse } from '@/types/questionGroup';
 interface QuestionGroupCardProps {
   group: QuestionGroupResponse;
   canModify: boolean;
+  updating?: boolean;
+  onQuickUpdateTopic?: (topicId: string | null) => void;
   onViewDetail: () => void;
   onQuickEdit: () => void;
   onOpenManagePage: () => void;
@@ -28,6 +31,8 @@ interface QuestionGroupCardProps {
 export function QuestionGroupCard({
   group,
   canModify,
+  updating = false,
+  onQuickUpdateTopic,
   onViewDetail,
   onQuickEdit,
   onOpenManagePage,
@@ -58,16 +63,26 @@ export function QuestionGroupCard({
               {formatStatusLabel(group.status)}
             </Badge>
           )}
-          {(group.topic?.fullPath || group.subject || group.grade) && (
-            <span
-              className="truncate max-w-[300px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] text-[#3C4043]"
-              title={group.topic?.fullPath || undefined}
-            >
-              {group.topic?.fullPath ||
-                [group.subject, group.grade && `Khối ${group.grade}`]
-                  .filter(Boolean)
-                  .join(' · ')}
-            </span>
+          {canModify && onQuickUpdateTopic ? (
+            <TopicTreeSelect
+              variant="pill"
+              value={group.topic?.id ?? ''}
+              placeholder="Chưa gắn topic"
+              disabled={updating}
+              onChange={(val) => onQuickUpdateTopic(val || null)}
+            />
+          ) : (
+            (group.topic?.fullPath || group.subject || group.grade) && (
+              <span
+                className="truncate max-w-[300px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] text-[#3C4043]"
+                title={group.topic?.fullPath || undefined}
+              >
+                {group.topic?.fullPath ||
+                  [group.subject, group.grade && `Khối ${group.grade}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+              </span>
+            )
           )}
         </div>
 

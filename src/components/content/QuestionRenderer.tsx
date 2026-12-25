@@ -325,74 +325,89 @@ export function QuestionRenderer({
         </div>
       )}
 
-      {payload.type === 'ESSAY' && (
-        <div className="space-y-2 pt-1">
-          {payload.parts && payload.parts.length > 0 && (
-            <div className="space-y-2 pl-3 border-l border-[#DADCE0]">
-              {payload.parts.map((part) => (
-                <div key={part.label} className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[#202124]">
-                      Ý {part.label}
+      {payload.type === 'ESSAY' && (() => {
+        const partsWithAnswer = (payload.parts ?? []).filter(
+          (p) => p.answer && p.answer.length > 0,
+        );
+        const hasMainAnswer = Boolean(answer?.type === 'ESSAY' && answer.content?.length);
+        return (
+          <div className="space-y-2.5 pt-1">
+            {payload.parts && payload.parts.length > 0 && (
+              <div className="space-y-1.5">
+                {payload.parts.map((part) => (
+                  <div key={part.label} className="flex items-start gap-2">
+                    <span className="shrink-0 text-[14px] font-semibold leading-relaxed text-[#202124]">
+                      {part.label})
                     </span>
-                    {part.points !== null && part.points !== undefined && (
-                      <Badge tone="neutral">{part.points} đ</Badge>
-                    )}
-                  </div>
-                  <ContentBlocksRenderer blocks={part.content} compact />
-                  {isVisibleAnswer && part.answer && part.answer.length > 0 && (
-                    <div className="rounded-[6px] bg-[#E6F4EA]/70 px-3 py-2">
-                      <ContentBlocksRenderer blocks={part.answer} compact />
+                    <div className="min-w-0 flex-1">
+                      <ContentBlocksRenderer blocks={part.content} compact />
                     </div>
-                  )}
-                  {isVisibleAnswer && part.solution && part.solution.length > 0 && (
-                    <div className="rounded-[6px] border border-[#AECBFA] bg-[#E8F0FE]/45 px-3 py-2 space-y-1">
-                      <div className="text-[11px] font-semibold text-[#1A73E8]">
-                        Lời giải ý {part.label}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {isVisibleAnswer && (hasMainAnswer || partsWithAnswer.length > 0) && (
+              <div className="rounded-[6px] border border-[#E6F4EA] bg-[#E6F4EA]/60 p-3 space-y-1.5">
+                <div className="text-[12px] font-semibold text-[#137333]">
+                  Đáp án mẫu
+                </div>
+                {hasMainAnswer && answer?.type === 'ESSAY' ? (
+                  <ContentBlocksRenderer blocks={answer.content} compact />
+                ) : (
+                  <div className="space-y-1.5">
+                    {partsWithAnswer.map((p) => (
+                      <div key={p.label} className="flex items-start gap-2">
+                        <span className="shrink-0 text-[13px] font-semibold leading-relaxed text-[#137333]">
+                          {p.label})
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <ContentBlocksRenderer blocks={p.answer!} compact />
+                        </div>
                       </div>
-                      <ContentBlocksRenderer blocks={part.solution} compact />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {isVisibleAnswer && answer?.type === 'ESSAY' && (
-            <div className="rounded-[6px] border border-[#E6F4EA] bg-[#E6F4EA]/60 p-3 space-y-1">
-              <div className="text-[12px] font-semibold text-[#137333]">
-                Đáp án mẫu
-              </div>
-              <ContentBlocksRenderer blocks={answer.content} compact />
-            </div>
-          )}
-
-          {isVisibleAnswer && payload.rubric && payload.rubric.length > 0 && (
-            <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3 space-y-1.5">
-              <div className="text-[12px] font-semibold text-[#202124]">
-                Biểu điểm
-              </div>
-              {payload.rubric.map((item, idx) => (
-                <div key={idx} className="flex items-start justify-between gap-2 text-[13px]">
-                  <div className="min-w-0 flex-1">
-                    <ContentBlocksRenderer blocks={item.criterion} compact />
+                    ))}
                   </div>
-                  {item.points !== null && item.points !== undefined && (
-                    <Badge tone="neutral">{item.points} đ</Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
-      {isVisibleAnswer && question.solution && question.solution.length > 0 && (
-        <div className="rounded-[6px] border border-[#AECBFA] bg-[#E8F0FE]/45 p-3 space-y-1">
-          <div className="text-[12px] font-semibold text-[#1A73E8]">Lời giải</div>
-          <ContentBlocksRenderer blocks={question.solution} compact />
-        </div>
-      )}
+      {isVisibleAnswer && (() => {
+        const partSolutions =
+          payload.type === 'ESSAY'
+            ? (payload.parts ?? []).filter(
+                (p) => p.solution && p.solution.length > 0,
+              )
+            : [];
+        const hasMainSolution = Boolean(question.solution && question.solution.length > 0);
+        if (!hasMainSolution && partSolutions.length === 0) return null;
+        return (
+          <div className="rounded-[6px] border border-[#AECBFA] bg-[#E8F0FE]/45 p-3 space-y-2">
+            <div className="text-[12px] font-semibold text-[#1A73E8]">
+              Lời giải
+            </div>
+            {hasMainSolution && (
+              <ContentBlocksRenderer blocks={question.solution!} compact />
+            )}
+            {partSolutions.length > 0 && (
+              <div className="space-y-1.5">
+                {partSolutions.map((p) => (
+                  <div key={p.label} className="flex items-start gap-2">
+                    <span className="shrink-0 text-[13px] font-semibold leading-relaxed text-[#1A73E8]">
+                      {p.label})
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <ContentBlocksRenderer blocks={p.solution!} compact />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

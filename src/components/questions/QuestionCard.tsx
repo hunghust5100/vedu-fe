@@ -1,5 +1,6 @@
-import { Copy, Eye, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, Eye, Pencil, Trash2 } from 'lucide-react';
 import { QuestionRenderer } from '@/components/content/QuestionRenderer';
+import { TopicTreeSelect } from '@/components/content/TopicTreeSelect';
 import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -8,11 +9,16 @@ import {
   formatQuestionType,
   formatStatusLabel,
 } from '@/lib/format';
-import type { QuestionResponse } from '@/types/question';
+import type { QuestionDifficulty, QuestionResponse } from '@/types/question';
 
 interface QuestionCardProps {
   question: QuestionResponse;
   canModify: boolean;
+  updating?: boolean;
+  onQuickUpdate?: (patch: {
+    difficulty?: QuestionDifficulty | null;
+    topicId?: string | null;
+  }) => void;
   onView: () => void;
   onEdit: () => void;
   onClone: () => void;
@@ -22,6 +28,8 @@ interface QuestionCardProps {
 export function QuestionCard({
   question,
   canModify,
+  updating = false,
+  onQuickUpdate,
   onView,
   onEdit,
   onClone,
@@ -36,7 +44,10 @@ export function QuestionCard({
   return (
     <Card className="overflow-hidden transition-colors hover:border-[#C6D2E3]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECEF] bg-[#FAFBFD] px-4 py-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             onClick={onView}
@@ -45,25 +56,70 @@ export function QuestionCard({
             ID {question.numericId}
           </button>
           <Badge tone="blue">{formatQuestionType(question.type)}</Badge>
-          {question.difficultyLevel && (
-            <Badge
-              tone="neutral"
-              title={formatDifficultyLabel(
-                question.difficulty,
-                question.difficultyLevel,
-              )}
-            >
-              Mức {question.difficultyLevel}
-            </Badge>
+
+          {canModify && onQuickUpdate ? (
+            <div className="relative inline-flex items-center">
+              <select
+                aria-label="Chọn mức độ"
+                value={question.difficulty ?? ''}
+                disabled={updating}
+                onChange={(e) =>
+                  onQuickUpdate({
+                    difficulty: (e.target.value || null) as
+                      | QuestionDifficulty
+                      | null,
+                  })
+                }
+                className="appearance-none rounded-[4px] bg-[#F1F3F4] pl-2 pr-5 py-0.5 text-[11px] font-medium text-[#3C4043] hover:bg-[#E8EAED] focus:outline-none focus:ring-2 focus:ring-[#EBF2FF] disabled:opacity-50 cursor-pointer max-w-[165px] truncate"
+              >
+                <option value="">Chưa gắn mức</option>
+                <option value="RECOGNITION">Mức 1 · Nhận biết</option>
+                <option value="COMPREHENSION">Mức 2 · Thông hiểu</option>
+                <option value="APPLICATION">Mức 3 · Vận dụng</option>
+                <option value="HIGH_APPLICATION">Mức 4 · Vận dụng cao</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#5F6368]"
+                strokeWidth={2}
+              />
+            </div>
+          ) : (
+            question.difficultyLevel && (
+              <Badge
+                tone="neutral"
+                title={formatDifficultyLabel(
+                  question.difficulty,
+                  question.difficultyLevel,
+                )}
+              >
+                Mức {question.difficultyLevel}
+              </Badge>
+            )
           )}
-          {locationLabel && (
-            <span
-              className="truncate max-w-[320px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] text-[#3C4043]"
-              title={locationLabel}
-            >
-              {locationLabel}
-            </span>
+
+          {canModify && onQuickUpdate ? (
+            <TopicTreeSelect
+              variant="pill"
+              value={question.topic?.id ?? ''}
+              placeholder="Chưa gắn topic"
+              disabled={updating}
+              onChange={(val) =>
+                onQuickUpdate({
+                  topicId: val || null,
+                })
+              }
+            />
+          ) : (
+            locationLabel && (
+              <span
+                className="truncate max-w-[320px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] text-[#3C4043]"
+                title={locationLabel}
+              >
+                {locationLabel}
+              </span>
+            )
           )}
+
           {question.status !== 'ACTIVE' && (
             <Badge tone={question.status === 'DRAFT' ? 'warning' : 'neutral'}>
               {formatStatusLabel(question.status)}
@@ -108,10 +164,7 @@ export function QuestionCard({
         />
       </div>
 
-      <div
-        className="px-4 py-3.5 cursor-pointer"
-        onClick={onView}
-      >
+      <div className="px-4 py-3.5 cursor-pointer" onClick={onView}>
         <QuestionRenderer
           question={question}
           showMeta={false}

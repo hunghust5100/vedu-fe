@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,9 +7,11 @@ import {
   ArrowUp,
   ClipboardCheck,
   Copy,
+  ExternalLink,
   Eye,
+  EyeOff,
   Grid3x3,
-  Pencil,
+  MessageSquare,
   Play,
   Plus,
   Save,
@@ -27,9 +29,10 @@ import {
 import { ContentBlocksRenderer } from '@/components/content/ContentBlocksRenderer';
 import { QuestionRenderer } from '@/components/content/QuestionRenderer';
 import { QuestionForm } from '@/components/questions/QuestionForm';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card, CardHeader } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
@@ -65,6 +68,102 @@ function examTone(status: ExamStatus): BadgeTone {
   }
 }
 
+interface InlinePointsBadgeProps {
+  points: number | null;
+  editable: boolean;
+  onSave: (nextPoints: number | null) => void;
+}
+
+function InlinePointsBadge({
+  points,
+  editable,
+  onSave,
+}: InlinePointsBadgeProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (editing) {
+      requestAnimationFrame(() => inputRef.current?.select());
+    }
+  }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    const next = trimmed === '' ? null : Number(trimmed);
+    if (next !== null && (Number.isNaN(next) || next < 0)) return;
+    if (next !== points) {
+      onSave(next);
+    }
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="number"
+        step="0.05"
+        min="0"
+        value={draft}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            setEditing(false);
+          }
+        }}
+        placeholder="Điểm"
+        className="h-5 w-16 rounded-[4px] border border-[#1D5CE5] bg-white px-1.5 text-[11px] font-medium text-[#202124] focus:outline-none tabular-nums"
+      />
+    );
+  }
+
+  if (points !== null && points !== undefined) {
+    return editable ? (
+      <button
+        type="button"
+        title="Nhấn để sửa điểm"
+        onClick={(e) => {
+          e.stopPropagation();
+          setDraft(String(points));
+          setEditing(true);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] font-medium text-[#3C4043] hover:bg-[#EBF2FF] hover:text-[#1D5CE5] tabular-nums cursor-pointer"
+      >
+        {points} điểm
+      </button>
+    ) : (
+      <Badge tone="neutral">{points} điểm</Badge>
+    );
+  }
+
+  if (!editable) return null;
+  return (
+    <button
+      type="button"
+      title="Nhấn để thêm điểm"
+      onClick={(e) => {
+        e.stopPropagation();
+        setDraft('');
+        setEditing(true);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className="rounded-[4px] border border-dashed border-[#DADCE0] px-1.5 py-0.5 text-[11px] text-[#80868B] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:border-[#AECBFA] hover:text-[#1D5CE5] transition-opacity cursor-pointer"
+    >
+      + điểm
+    </button>
+  );
+}
+
 export function ExamDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -84,12 +183,10 @@ export function ExamDetailPage() {
         (user?.role === 'TEACHER' && exam.ownerId === user.id)),
   );
 
-  const [tab, setTab] = useState<'edit' | 'preview'>('preview');
   const [practiceOpen, setPracticeOpen] = useState(false);
-  const [initializedTab, setInitializedTab] = useState(false);
   const [showAllAnswers, setShowAllAnswers] = useState(false);
 
-  // Metadata state
+  // Metadata modal state (opened via double-click on exam header/closing)
   const [metaOpen, setMetaOpen] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaForm, setMetaForm] = useState({
@@ -107,7 +204,7 @@ export function ExamDetailPage() {
   const [instructions, setInstructions] = useState<ContentBlock[]>([]);
   const [closing, setClosing] = useState<ContentBlock[]>([]);
 
-  // Section modal (add / edit)
+  // Section modal (add / edit via double-click)
   const [sectionModalOpen, setSectionModalOpen] = useState(false);
   const [editingSection, setEditingSection] =
     useState<ExamSectionDetailResponse | null>(null);
@@ -117,7 +214,7 @@ export function ExamDetailPage() {
   const [secIntro, setSecIntro] = useState<ContentBlock[]>([]);
   const [savingSection, setSavingSection] = useState(false);
 
-  // Add item dual-mode modal
+  // Add item modal
   const [addTargetSectionId, setAddTargetSectionId] = useState<string | null>(
     null,
   );
@@ -133,7 +230,7 @@ export function ExamDetailPage() {
   ]);
   const [addingItems, setAddingItems] = useState(false);
 
-  // Editable section items state for reorder/displayNumber/pointsOverride
+  // Optimistic local sections state for instant auto-save reorder/points
   const [localSections, setLocalSections] = useState<
     ExamSectionDetailResponse[]
   >([]);
@@ -150,16 +247,16 @@ export function ExamDetailPage() {
   } | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
-  // Comments Drawer
+  // Comments modal
   const [commentQuestion, setCommentQuestion] =
     useState<QuestionResponse | null>(null);
 
-  // In-place Question edit Drawer
+  // Double-click Question edit modal
   const [editingQuestion, setEditingQuestion] =
     useState<QuestionResponse | null>(null);
   const [savingQuestion, setSavingQuestion] = useState(false);
 
-  // In-place Question Group edit Drawer
+  // Double-click Question Group edit modal
   const [editingGroup, setEditingGroup] =
     useState<QuestionGroupResponse | null>(null);
   const [editGroupLabel, setEditGroupLabel] = useState('');
@@ -176,7 +273,6 @@ export function ExamDetailPage() {
     (user?.role === 'TEACHER' && g.ownerId === user.id);
 
   useEffect(() => {
-    setInitializedTab(false);
     setShowAllAnswers(false);
     setMetaOpen(false);
     setSectionModalOpen(false);
@@ -190,12 +286,6 @@ export function ExamDetailPage() {
     setPracticeOpen(false);
     setLocalSections([]);
   }, [id]);
-
-  useEffect(() => {
-    if (!exam || initializedTab) return;
-    setTab(canEdit ? 'edit' : 'preview');
-    setInitializedTab(true);
-  }, [exam?.id, canEdit, initializedTab]);
 
   useEffect(() => {
     if (!exam) return;
@@ -297,6 +387,7 @@ export function ExamDetailPage() {
         instructions: cleanInstructions.length > 0 ? cleanInstructions : null,
         closing: cleanClosing.length > 0 ? cleanClosing : null,
       });
+      setMetaOpen(false);
       toast.success('Đã lưu thông tin đề thi');
       await refreshExam();
     } catch (err) {
@@ -362,7 +453,6 @@ export function ExamDetailPage() {
         id,
         next.map((s) => s.id),
       );
-      toast.success('Đã đổi thứ tự phần thi');
       await refreshExam();
     } catch (err) {
       setLocalSections(prevSections);
@@ -370,72 +460,62 @@ export function ExamDetailPage() {
     }
   };
 
-  const moveItemInSection = (
+  const persistSectionItems = async (
     sectionId: string,
-    index: number,
-    dir: -1 | 1,
+    nextItems: ExamSectionDetailResponse['items'],
+    prevSections: ExamSectionDetailResponse[],
   ) => {
-    setLocalSections((prev) =>
-      prev.map((sec) => {
-        if (sec.id !== sectionId) return sec;
-        const target = index + dir;
-        if (target < 0 || target >= sec.items.length) return sec;
-        const nextItems = [...sec.items];
-        const [moved] = nextItems.splice(index, 1);
-        nextItems.splice(target, 0, moved);
-        return { ...sec, items: nextItems };
-      }),
-    );
-  };
-
-  const updateItemField = (
-    sectionId: string,
-    itemId: string,
-    field: 'displayNumber' | 'pointsOverride',
-    value: string,
-  ) => {
-    setLocalSections((prev) =>
-      prev.map((sec) =>
-        sec.id !== sectionId
-          ? sec
-          : {
-              ...sec,
-              items: sec.items.map((item) =>
-                item.id !== itemId
-                  ? item
-                  : {
-                      ...item,
-                      [field]:
-                        field === 'pointsOverride'
-                          ? value !== ''
-                            ? Number(value)
-                            : null
-                          : value,
-                    },
-              ),
-            },
-      ),
-    );
-  };
-
-  const handleSaveSectionOrder = async (sec: ExamSectionDetailResponse) => {
-    setSavingOrderSectionId(sec.id);
+    setSavingOrderSectionId(sectionId);
     try {
-      await examsApi.reorderItems(id, sec.id, {
-        items: sec.items.map((item) => ({
+      await examsApi.reorderItems(id, sectionId, {
+        items: nextItems.map((item) => ({
           itemId: item.id,
           displayNumber: item.displayNumber?.trim() || null,
           displayLabel: item.displayLabel || null,
           pointsOverride: item.pointsOverride,
         })),
       });
-      toast.success('Đã lưu thứ tự câu hỏi');
       await refreshExam();
     } catch (err) {
+      setLocalSections(prevSections);
       toast.error(toAppApiError(err).message);
     } finally {
       setSavingOrderSectionId(null);
     }
+  };
+
+  const handleMoveItem = (
+    sec: ExamSectionDetailResponse,
+    index: number,
+    dir: -1 | 1,
+  ) => {
+    if (savingOrderSectionId === sec.id) return;
+    const target = index + dir;
+    if (target < 0 || target >= sec.items.length) return;
+    const prevSections = localSections;
+    const nextItems = [...sec.items];
+    const [moved] = nextItems.splice(index, 1);
+    nextItems.splice(target, 0, moved);
+    setLocalSections((prev) =>
+      prev.map((s) => (s.id === sec.id ? { ...s, items: nextItems } : s)),
+    );
+    void persistSectionItems(sec.id, nextItems, prevSections);
+  };
+
+  const handleUpdateItemPoints = (
+    sec: ExamSectionDetailResponse,
+    itemId: string,
+    nextPoints: number | null,
+  ) => {
+    if (savingOrderSectionId === sec.id) return;
+    const prevSections = localSections;
+    const nextItems = sec.items.map((item) =>
+      item.id === itemId ? { ...item, pointsOverride: nextPoints } : item,
+    );
+    setLocalSections((prev) =>
+      prev.map((s) => (s.id === sec.id ? { ...s, items: nextItems } : s)),
+    );
+    void persistSectionItems(sec.id, nextItems, prevSections);
   };
 
   const openAddItemModal = (sectionId: string) => {
@@ -572,7 +652,7 @@ export function ExamDetailPage() {
     }
   };
 
-  const openEditGroupDrawer = (group: QuestionGroupResponse) => {
+  const openEditGroupModal = (group: QuestionGroupResponse) => {
     setEditingGroup(group);
     setEditGroupLabel(group.label || '');
     setEditGroupTitle(group.title || '');
@@ -627,7 +707,11 @@ export function ExamDetailPage() {
         setDeletingSection(null);
         toast.success('Đã xóa phần thi');
       } else if (deletingItem) {
-        await examsApi.removeItem(id, deletingItem.sectionId, deletingItem.itemId);
+        await examsApi.removeItem(
+          id,
+          deletingItem.sectionId,
+          deletingItem.itemId,
+        );
         setDeletingItem(null);
         toast.success('Đã gỡ mục khỏi đề');
       }
@@ -662,7 +746,8 @@ export function ExamDetailPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* Slim unified top bar — no Soạn đề / Xem đề toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <Button
@@ -676,13 +761,11 @@ export function ExamDetailPage() {
           <Badge tone="neutral" className="font-mono">
             ID {exam.numericId}
           </Badge>
-          <h1 className="text-[20px] font-semibold text-[#202124] truncate">
-            {exam.title}
-          </h1>
-          <Badge tone={examTone(exam.status)}>
-            {formatStatusLabel(exam.status)}
-          </Badge>
-          <Badge tone="neutral">{formatVisibilityLabel(exam.visibility)}</Badge>
+          {exam.status !== 'PUBLISHED' && (
+            <Badge tone={examTone(exam.status)}>
+              {formatStatusLabel(exam.status)}
+            </Badge>
+          )}
           {exam.sourceMatrixId &&
             (user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
               <Button
@@ -697,9 +780,27 @@ export function ExamDetailPage() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {(exam.hasAnswers || exam.hasSolutions) && (
+            <Button
+              size="sm"
+              variant={showAllAnswers ? 'soft' : 'secondary'}
+              icon={
+                showAllAnswers ? (
+                  <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="h-4 w-4" strokeWidth={1.75} />
+                )
+              }
+              onClick={() => setShowAllAnswers((prev) => !prev)}
+            >
+              Đáp án
+            </Button>
+          )}
+
           {exam.status === 'PUBLISHED' && (
             <>
               <Button
+                size="sm"
                 variant="soft"
                 icon={<Play className="h-4 w-4" strokeWidth={1.75} />}
                 onClick={() => setPracticeOpen(true)}
@@ -708,6 +809,7 @@ export function ExamDetailPage() {
               </Button>
               {(user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
                 <Button
+                  size="sm"
                   variant="secondary"
                   icon={<ClipboardCheck className="h-4 w-4" strokeWidth={1.75} />}
                   onClick={() =>
@@ -719,664 +821,656 @@ export function ExamDetailPage() {
               )}
             </>
           )}
+
           {canEdit && (
             <>
-              <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setTab('edit')}
-                  className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[13px] font-medium cursor-pointer ${
-                    tab === 'edit'
-                      ? 'bg-white text-[#1A73E8]'
-                      : 'text-[#5F6368]'
-                  }`}
-                >
-                  <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Soạn đề
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('preview')}
-                  className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[13px] font-medium cursor-pointer ${
-                    tab === 'preview'
-                      ? 'bg-white text-[#1A73E8]'
-                      : 'text-[#5F6368]'
-                  }`}
-                >
-                  <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Xem đề
-                </button>
-              </div>
-
               <Select
                 containerClassName="w-36 shrink-0"
                 value={exam.status}
                 onChange={(e) =>
                   handleStatusChange(e.target.value as ExamStatus)
                 }
-                className="h-9 text-[13px]"
+                className="h-8 text-[12px]"
               >
                 <option value="DRAFT">Bản nháp</option>
                 <option value="PUBLISHED">Đã xuất bản</option>
                 <option value="ARCHIVED">Lưu trữ</option>
               </Select>
-
               <Button
-                variant="secondary"
-                icon={<Copy className="h-4 w-4" strokeWidth={1.75} />}
-                onClick={handleClone}
+                size="sm"
+                variant="primary"
+                icon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
+                onClick={() => openSectionModal()}
               >
-                Nhân bản
+                Thêm phần
               </Button>
+              <button
+                type="button"
+                title="Nhân bản đề thi"
+                aria-label="Nhân bản đề thi"
+                onClick={() => void handleClone()}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#DADCE0] bg-white text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124] cursor-pointer"
+              >
+                <Copy className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </>
           )}
         </div>
       </div>
 
-      {tab === 'edit' && canEdit ? (
-        <div className="space-y-5">
-          <Card>
-            <CardHeader
-              title="Thông tin chung"
-              action={
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setMetaOpen((p) => !p)}
-                >
-                  {metaOpen ? 'Thu gọn' : 'Mở rộng'}
-                </Button>
-              }
-            />
-            {metaOpen && (
-              <form onSubmit={handleSaveMeta} className="p-4 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <Input
-                      label="Tiêu đề đề thi"
-                      required
-                      value={metaForm.title}
-                      onChange={(e) =>
-                        setMetaForm({ ...metaForm, title: e.target.value })
-                      }
-                    />
-                  </div>
-                  <Select
-                    label="Hiển thị"
-                    value={metaForm.visibility}
-                    onChange={(e) =>
-                      setMetaForm({
-                        ...metaForm,
-                        visibility: e.target.value as ContentVisibility,
-                      })
-                    }
-                  >
-                    <option value="PUBLIC">Công khai</option>
-                    <option value="PRIVATE">Riêng tư</option>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <Input
-                    label="Môn học"
-                    value={metaForm.subject}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, subject: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Khối"
-                    value={metaForm.grade}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, grade: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Thời gian (phút)"
-                    type="number"
-                    min="1"
-                    value={metaForm.durationMinutes}
-                    onChange={(e) =>
-                      setMetaForm({
-                        ...metaForm,
-                        durationMinutes: e.target.value,
-                      })
-                    }
-                  />
-                  <Input
-                    label="Tổng điểm"
-                    type="number"
-                    step="0.25"
-                    value={metaForm.totalPoints}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, totalPoints: e.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  <Input
-                    label="Kỳ thi"
-                    value={metaForm.examType}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, examType: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Mã đề"
-                    value={metaForm.examCode}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, examCode: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Năm học"
-                    value={metaForm.schoolYear}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, schoolYear: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Đơn vị"
-                    value={metaForm.organization}
-                    onChange={(e) =>
-                      setMetaForm({ ...metaForm, organization: e.target.value })
-                    }
-                  />
-                </div>
-
-                <ContentBlocksEditor
-                  label="Hướng dẫn đầu đề"
-                  value={instructions}
-                  onChange={setInstructions}
-                  compact
-                  visibility={metaForm.visibility}
-                />
-
-                <ContentBlocksEditor
-                  label="Lời kết cuối đề"
-                  value={closing}
-                  onChange={setClosing}
-                  compact
-                  visibility={metaForm.visibility}
-                />
-
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={savingMeta}
-                    icon={<Save className="h-4 w-4" strokeWidth={1.75} />}
-                  >
-                    Lưu thông tin
-                  </Button>
-                </div>
-              </form>
+      {/* Exam Header Card — double-click anywhere to edit info */}
+      <Card
+        onDoubleClick={() => canEdit && setMetaOpen(true)}
+        title={canEdit ? 'Nhấn đúp để sửa thông tin đề thi' : undefined}
+        className={`p-5 space-y-2.5 transition-colors ${
+          canEdit ? 'hover:border-[#AECBFA] cursor-default' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {exam.organization && (
+              <div className="text-[12px] font-medium uppercase tracking-wide text-[#5F6368]">
+                {exam.organization}
+              </div>
             )}
-          </Card>
-
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold text-[#202124]">
-              Thành phần đề thi ({localSections.length})
-            </h2>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
-              onClick={() => openSectionModal()}
-            >
-              Thêm phần
-            </Button>
+            <h1 className="text-[20px] font-semibold text-[#202124]">
+              {exam.title}
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[#5F6368]">
+              {exam.subject && <span>{exam.subject}</span>}
+              {exam.grade && <span>· Khối {exam.grade}</span>}
+              {exam.examCode && <span>· Mã đề {exam.examCode}</span>}
+              {exam.durationMinutes && <span>· {exam.durationMinutes} phút</span>}
+              {exam.totalPoints !== null && exam.totalPoints !== undefined && (
+                <span>· {exam.totalPoints} điểm</span>
+              )}
+              <span>· {exam.totalQuestions} câu hỏi</span>
+              {exam.visibility === 'PRIVATE' && (
+                <span>· {formatVisibilityLabel(exam.visibility)}</span>
+              )}
+            </div>
           </div>
 
-          {localSections.length === 0 ? (
-            <Card>
-              <EmptyState
-                title="Chưa có phần thi"
-                action={
-                  <Button variant="soft" onClick={() => openSectionModal()}>
-                    Thêm phần đầu tiên
-                  </Button>
-                }
-              />
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {localSections.map((sec, sIdx) => (
-                <Card key={sec.id}>
-                  <CardHeader
-                    title={
-                      [sec.label, sec.title].filter(Boolean).join(' · ') ||
-                      `Phần ${sIdx + 1}`
-                    }
+          {canEdit && (
+            <span className="shrink-0 text-[11px] text-[#80868B]">
+              Nhấn đúp để sửa
+            </span>
+          )}
+        </div>
+
+        {exam.instructions && exam.instructions.length > 0 && (
+          <div className="rounded-[6px] border border-[#EAECEF] bg-[#FAFBFD] p-3">
+            <ContentBlocksRenderer blocks={exam.instructions} />
+          </div>
+        )}
+      </Card>
+
+      {/* Sections & Questions — unified clean document with double-click edit */}
+      {localSections.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="Đề thi chưa có phần nào"
+            action={
+              canEdit ? (
+                <Button variant="soft" onClick={() => openSectionModal()}>
+                  Thêm phần đầu tiên
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {localSections.map((sec, sIdx) => (
+            <Card key={sec.id} className="overflow-hidden">
+              <div
+                onDoubleClick={() => canEdit && openSectionModal(sec)}
+                title={canEdit ? 'Nhấn đúp để sửa phần thi' : undefined}
+                className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECEF] bg-[#FAFBFD] px-5 py-3 ${
+                  canEdit ? 'hover:bg-[#F3F7FE] transition-colors' : ''
+                }`}
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h2 className="text-[15px] font-semibold text-[#202124]">
+                    {[sec.label, sec.title].filter(Boolean).join(' · ') ||
+                      `Phần ${sIdx + 1}`}
+                  </h2>
+                  {sec.points !== null && sec.points !== undefined && (
+                    <Badge tone="neutral">{sec.points} điểm</Badge>
+                  )}
+                </div>
+
+                {canEdit && (
+                  <ActionBar
+                    actions={[
+                      {
+                        id: 'add-item',
+                        label: 'Thêm câu hỏi / nhóm',
+                        icon: <Plus className="h-4 w-4" strokeWidth={1.75} />,
+                        onClick: () => openAddItemModal(sec.id),
+                        tone: 'primary',
+                      },
+                      {
+                        id: 'up',
+                        label: 'Chuyển phần lên',
+                        icon: <ArrowUp className="h-4 w-4" strokeWidth={1.75} />,
+                        onClick: () => void handleMoveSection(sIdx, -1),
+                        disabled: sIdx === 0,
+                      },
+                      {
+                        id: 'down',
+                        label: 'Chuyển phần xuống',
+                        icon: (
+                          <ArrowDown className="h-4 w-4" strokeWidth={1.75} />
+                        ),
+                        onClick: () => void handleMoveSection(sIdx, 1),
+                        disabled: sIdx === localSections.length - 1,
+                      },
+                      {
+                        id: 'delete',
+                        label: 'Xóa phần thi',
+                        icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                        onClick: () => setDeletingSection(sec),
+                        tone: 'danger',
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+
+              <div className="p-5 space-y-4">
+                {sec.introduction && sec.introduction.length > 0 && (
+                  <div
+                    onDoubleClick={() => canEdit && openSectionModal(sec)}
+                    title={canEdit ? 'Nhấn đúp để sửa giới thiệu phần' : undefined}
+                    className={`rounded-[6px] border border-[#EAECEF] bg-[#FAFBFD] p-3 ${
+                      canEdit ? 'hover:border-[#AECBFA] transition-colors' : ''
+                    }`}
+                  >
+                    <ContentBlocksRenderer blocks={sec.introduction} />
+                  </div>
+                )}
+
+                {sec.items.length === 0 ? (
+                  <EmptyState
+                    title="Chưa có câu hỏi trong phần này"
                     action={
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {sec.points !== null && sec.points !== undefined && (
-                          <Badge tone="neutral">{sec.points} điểm</Badge>
-                        )}
-                        <button
-                          type="button"
-                          disabled={sIdx === 0}
-                          onClick={() => handleMoveSection(sIdx, -1)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={sIdx === localSections.length - 1}
-                          onClick={() => handleMoveSection(sIdx, 1)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openSectionModal(sec)}
-                        >
-                          Sửa phần
-                        </Button>
-                        {sec.items.length > 0 && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            loading={savingOrderSectionId === sec.id}
-                            onClick={() => handleSaveSectionOrder(sec)}
-                          >
-                            Lưu thứ tự
-                          </Button>
-                        )}
+                      canEdit ? (
                         <Button
                           size="sm"
                           variant="soft"
-                          icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                          icon={<Plus className="h-3.5 w-3.5" />}
                           onClick={() => openAddItemModal(sec.id)}
                         >
-                          Thêm câu
+                          Thêm câu hỏi
                         </Button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingSection(sec)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </button>
-                      </div>
+                      ) : undefined
                     }
                   />
-
-                  <div className="p-4 space-y-3">
-                    {sec.introduction && sec.introduction.length > 0 && (
-                      <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3">
-                        <ContentBlocksRenderer blocks={sec.introduction} />
-                      </div>
-                    )}
-
-                    {sec.items.length === 0 ? (
-                      <EmptyState title="Chưa có câu hỏi trong phần này" />
-                    ) : (
-                      sec.items.map((item, iIdx) => (
-                        <div
-                          key={item.id}
-                          className="rounded-[8px] border border-[#DADCE0] p-3.5 space-y-3"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DADCE0] pb-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Input
-                                containerClassName="w-28 shrink-0"
-                                placeholder={`Câu ${iIdx + 1}`}
-                                value={item.displayNumber || ''}
-                                onChange={(e) =>
-                                  updateItemField(
-                                    sec.id,
-                                    item.id,
-                                    'displayNumber',
-                                    e.target.value,
-                                  )
-                                }
-                                className="h-7 text-[12px]"
-                              />
-                              <Input
-                                containerClassName="w-20 shrink-0"
-                                type="number"
-                                step="0.05"
-                                min="0"
-                                placeholder="Điểm"
-                                value={item.pointsOverride ?? ''}
-                                onChange={(e) =>
-                                  updateItemField(
-                                    sec.id,
-                                    item.id,
-                                    'pointsOverride',
-                                    e.target.value,
-                                  )
-                                }
-                                className="h-7 text-[12px]"
-                              />
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={iIdx === 0}
-                                onClick={() =>
-                                  moveItemInSection(sec.id, iIdx, -1)
-                                }
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={iIdx === sec.items.length - 1}
-                                onClick={() =>
-                                  moveItemInSection(sec.id, iIdx, 1)
-                                }
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              </button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-[#C5221F] hover:bg-[#FCE8E6]"
-                                onClick={() =>
-                                  setDeletingItem({
-                                    sectionId: sec.id,
-                                    itemId: item.id,
-                                  })
-                                }
-                              >
-                                Gỡ
-                              </Button>
-                            </div>
-                          </div>
-
-                          {item.itemType === 'QUESTION' && item.question && (
-                            <QuestionRenderer
-                              question={item.question}
-                              pointsOverride={item.pointsOverride}
-                              showAnswerDefault
-                              onOpenComments={setCommentQuestion}
-                              actions={
-                                canEditQuestion(item.question) ? (
-                                  <Button
-                                    size="sm"
-                                    variant="soft"
-                                    icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                    onClick={() =>
-                                      setEditingQuestion(item.question!)
-                                    }
-                                  >
-                                    Sửa
-                                  </Button>
-                                ) : undefined
+                ) : (
+                  <div className="divide-y divide-[#EAECEF]">
+                    {sec.items.map((item, iIdx) => (
+                      <div key={item.id} className="py-4 first:pt-0 last:pb-0">
+                        {item.itemType === 'QUESTION' && item.question && (
+                          <div
+                            onDoubleClick={() => {
+                              if (canEditQuestion(item.question!)) {
+                                setEditingQuestion(item.question!);
                               }
-                            />
-                          )}
+                            }}
+                            title={
+                              canEditQuestion(item.question)
+                                ? 'Nhấn đúp để sửa câu hỏi'
+                                : undefined
+                            }
+                            className={`group rounded-[8px] -mx-2 px-2 py-1.5 transition-colors ${
+                              canEditQuestion(item.question)
+                                ? 'hover:bg-[#F7F9FC]'
+                                : ''
+                            }`}
+                          >
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[14px] font-semibold text-[#202124]">
+                                  {item.displayNumber || `Câu ${iIdx + 1}`}
+                                </span>
+                                <span className="rounded-[4px] bg-[#F1F3F4] px-1.5 py-0.5 font-mono text-[11px] text-[#5F6368]">
+                                  ID {item.question.numericId}
+                                </span>
+                                <Badge tone="blue">
+                                  {formatQuestionType(item.question.type)}
+                                </Badge>
+                                <InlinePointsBadge
+                                  points={item.pointsOverride}
+                                  editable={canEdit}
+                                  onSave={(nextPts) =>
+                                    handleUpdateItemPoints(
+                                      sec,
+                                      item.id,
+                                      nextPts,
+                                    )
+                                  }
+                                />
+                              </div>
 
-                          {item.itemType === 'QUESTION_GROUP' &&
-                            item.questionGroup && (
-                              <div className="space-y-3">
+                              <div
+                                className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                                onDoubleClick={(e) => e.stopPropagation()}
+                              >
+                                <ActionBar
+                                  actions={[
+                                    {
+                                      id: 'comments',
+                                      label: 'Hỏi đáp',
+                                      icon: (
+                                        <MessageSquare
+                                          className="h-4 w-4"
+                                          strokeWidth={1.75}
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        setCommentQuestion(item.question!),
+                                    },
+                                    {
+                                      id: 'up',
+                                      label: 'Chuyển câu lên',
+                                      icon: (
+                                        <ArrowUp
+                                          className="h-4 w-4"
+                                          strokeWidth={1.75}
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleMoveItem(sec, iIdx, -1),
+                                      disabled: iIdx === 0,
+                                      hidden: !canEdit,
+                                    },
+                                    {
+                                      id: 'down',
+                                      label: 'Chuyển câu xuống',
+                                      icon: (
+                                        <ArrowDown
+                                          className="h-4 w-4"
+                                          strokeWidth={1.75}
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        handleMoveItem(sec, iIdx, 1),
+                                      disabled: iIdx === sec.items.length - 1,
+                                      hidden: !canEdit,
+                                    },
+                                    {
+                                      id: 'remove',
+                                      label: 'Gỡ khỏi đề thi',
+                                      icon: (
+                                        <Trash2
+                                          className="h-4 w-4"
+                                          strokeWidth={1.75}
+                                        />
+                                      ),
+                                      onClick: () =>
+                                        setDeletingItem({
+                                          sectionId: sec.id,
+                                          itemId: item.id,
+                                        }),
+                                      tone: 'danger',
+                                      hidden: !canEdit,
+                                    },
+                                  ]}
+                                />
+                              </div>
+                            </div>
+
+                            <QuestionRenderer
+                              key={`${item.question.id}-${showAllAnswers}`}
+                              question={item.question}
+                              showMeta={false}
+                              showAnswerDefault={showAllAnswers}
+                            />
+                          </div>
+                        )}
+
+                        {item.itemType === 'QUESTION_GROUP' &&
+                          item.questionGroup && (
+                            <div className="space-y-3">
+                              <div
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  if (canEditGroup(item.questionGroup!)) {
+                                    openEditGroupModal(item.questionGroup!);
+                                  }
+                                }}
+                                title={
+                                  canEditGroup(item.questionGroup)
+                                    ? 'Nhấn đúp để sửa ngữ liệu nhóm'
+                                    : undefined
+                                }
+                                className={`group rounded-[8px] border border-[#DCE5F7] bg-[#F6F9FE] p-3.5 space-y-2 transition-colors ${
+                                  canEditGroup(item.questionGroup)
+                                    ? 'hover:border-[#AECBFA]'
+                                    : ''
+                                }`}
+                              >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {item.displayNumber && (
+                                      <span className="text-[14px] font-semibold text-[#202124]">
+                                        {item.displayNumber}
+                                      </span>
+                                    )}
                                     <Badge tone="blue">Nhóm câu hỏi</Badge>
-                                    <Badge tone="neutral" className="font-mono">
+                                    <span className="rounded-[4px] bg-white px-1.5 py-0.5 font-mono text-[11px] text-[#5F6368]">
                                       ID {item.questionGroup.numericId}
-                                    </Badge>
-                                    <span className="text-[14px] font-semibold">
+                                    </span>
+                                    <span className="text-[14px] font-semibold text-[#202124]">
                                       {item.questionGroup.title ||
                                         item.questionGroup.label}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1.5">
-                                    {canEditGroup(item.questionGroup) && (
-                                      <Button
-                                        size="sm"
-                                        variant="soft"
-                                        icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                        onClick={() =>
-                                          openEditGroupDrawer(
-                                            item.questionGroup!,
-                                          )
-                                        }
-                                      >
-                                        Sửa ngữ liệu
-                                      </Button>
-                                    )}
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() =>
-                                        navigate(
-                                          `/question-groups/${item.questionGroup!.id}`,
-                                        )
-                                      }
-                                    >
-                                      Mở nhóm
-                                    </Button>
+
+                                  <div
+                                    className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                                    onDoubleClick={(e) => e.stopPropagation()}
+                                  >
+                                    <ActionBar
+                                      actions={[
+                                        {
+                                          id: 'open-group',
+                                          label: 'Quản lý câu con của nhóm',
+                                          icon: (
+                                            <ExternalLink
+                                              className="h-4 w-4"
+                                              strokeWidth={1.75}
+                                            />
+                                          ),
+                                          onClick: () =>
+                                            navigate(
+                                              `/question-groups/${item.questionGroup!.id}`,
+                                            ),
+                                          hidden: !canEdit,
+                                        },
+                                        {
+                                          id: 'up',
+                                          label: 'Chuyển nhóm lên',
+                                          icon: (
+                                            <ArrowUp
+                                              className="h-4 w-4"
+                                              strokeWidth={1.75}
+                                            />
+                                          ),
+                                          onClick: () =>
+                                            handleMoveItem(sec, iIdx, -1),
+                                          disabled: iIdx === 0,
+                                          hidden: !canEdit,
+                                        },
+                                        {
+                                          id: 'down',
+                                          label: 'Chuyển nhóm xuống',
+                                          icon: (
+                                            <ArrowDown
+                                              className="h-4 w-4"
+                                              strokeWidth={1.75}
+                                            />
+                                          ),
+                                          onClick: () =>
+                                            handleMoveItem(sec, iIdx, 1),
+                                          disabled:
+                                            iIdx === sec.items.length - 1,
+                                          hidden: !canEdit,
+                                        },
+                                        {
+                                          id: 'remove',
+                                          label: 'Gỡ nhóm khỏi đề thi',
+                                          icon: (
+                                            <Trash2
+                                              className="h-4 w-4"
+                                              strokeWidth={1.75}
+                                            />
+                                          ),
+                                          onClick: () =>
+                                            setDeletingItem({
+                                              sectionId: sec.id,
+                                              itemId: item.id,
+                                            }),
+                                          tone: 'danger',
+                                          hidden: !canEdit,
+                                        },
+                                      ]}
+                                    />
                                   </div>
                                 </div>
-                                <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3">
-                                  <ContentBlocksRenderer
-                                    blocks={item.questionGroup.introduction}
-                                  />
-                                </div>
-                                <div className="space-y-3 pl-4 border-l border-[#DADCE0]">
-                                  {item.questionGroup.questions.map((gq) => (
-                                    <QuestionRenderer
-                                      key={gq.itemId}
-                                      question={gq.question}
-                                      pointsOverride={gq.pointsOverride}
-                                      showAnswerDefault
-                                      onOpenComments={setCommentQuestion}
-                                      actions={
-                                        canEditQuestion(gq.question) ? (
-                                          <Button
-                                            size="sm"
-                                            variant="soft"
-                                            icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                            onClick={() =>
-                                              setEditingQuestion(gq.question)
-                                            }
-                                          >
-                                            Sửa
-                                          </Button>
-                                        ) : undefined
-                                      }
-                                    />
-                                  ))}
-                                </div>
+                                <ContentBlocksRenderer
+                                  blocks={item.questionGroup.introduction}
+                                />
                               </div>
-                            )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <Card className="p-5 space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                {exam.organization && (
-                  <div className="text-[12px] font-medium uppercase text-[#5F6368]">
-                    {exam.organization}
+
+                              <div className="space-y-3 pl-4 border-l-2 border-[#E4E6EB]">
+                                {item.questionGroup.questions.map(
+                                  (gq, gIdx) => (
+                                    <div
+                                      key={`${gq.itemId}-${showAllAnswers}`}
+                                      onDoubleClick={(e) => {
+                                        e.stopPropagation();
+                                        if (canEditQuestion(gq.question)) {
+                                          setEditingQuestion(gq.question);
+                                        }
+                                      }}
+                                      title={
+                                        canEditQuestion(gq.question)
+                                          ? 'Nhấn đúp để sửa câu hỏi'
+                                          : undefined
+                                      }
+                                      className={`group rounded-[8px] -mx-2 px-2 py-1.5 transition-colors ${
+                                        canEditQuestion(gq.question)
+                                          ? 'hover:bg-[#F7F9FC]'
+                                          : ''
+                                      }`}
+                                    >
+                                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="text-[13px] font-semibold text-[#202124]">
+                                            Câu {gIdx + 1}
+                                          </span>
+                                          <span className="rounded-[4px] bg-[#F1F3F4] px-1.5 py-0.5 font-mono text-[11px] text-[#5F6368]">
+                                            ID {gq.question.numericId}
+                                          </span>
+                                          {gq.pointsOverride !== null &&
+                                            gq.pointsOverride !== undefined && (
+                                              <Badge tone="neutral">
+                                                {gq.pointsOverride} điểm
+                                              </Badge>
+                                            )}
+                                        </div>
+                                        <button
+                                          type="button"
+                                          title="Hỏi đáp"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setCommentQuestion(gq.question);
+                                          }}
+                                          onDoubleClick={(e) =>
+                                            e.stopPropagation()
+                                          }
+                                          className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#5F6368] opacity-0 group-hover:opacity-100 hover:bg-[#EAECEF] hover:text-[#202124] transition-opacity cursor-pointer"
+                                        >
+                                          <MessageSquare
+                                            className="h-3.5 w-3.5"
+                                            strokeWidth={1.75}
+                                          />
+                                        </button>
+                                      </div>
+                                      <QuestionRenderer
+                                        question={gq.question}
+                                        showMeta={false}
+                                        showAnswerDefault={showAllAnswers}
+                                      />
+                                    </div>
+                                  ),
+                                )}
+                              </div>
+                            </div>
+                          )}
+                      </div>
+                    ))}
                   </div>
                 )}
-                <h2 className="text-[18px] font-semibold text-[#202124]">
-                  {exam.title}
-                </h2>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-[#5F6368]">
-                  {exam.subject && <span>Môn: {exam.subject}</span>}
-                  {exam.grade && <span>· Khối {exam.grade}</span>}
-                  {exam.examCode && <span>· Mã đề {exam.examCode}</span>}
-                  {exam.durationMinutes && (
-                    <span>· {exam.durationMinutes} phút</span>
-                  )}
-                  <span>· {exam.totalQuestions} câu hỏi</span>
-                </div>
               </div>
-
-              {(exam.hasAnswers || exam.hasSolutions) && (
-                <Button
-                  size="sm"
-                  variant={showAllAnswers ? 'soft' : 'secondary'}
-                  onClick={() => setShowAllAnswers((prev) => !prev)}
-                >
-                  {showAllAnswers ? 'Ẩn tất cả đáp án' : 'Hiện tất cả đáp án'}
-                </Button>
-              )}
-            </div>
-
-            {exam.instructions && exam.instructions.length > 0 && (
-              <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3">
-                <ContentBlocksRenderer blocks={exam.instructions} />
-              </div>
-            )}
-          </Card>
-
-          {exam.sections.length === 0 ? (
-            <Card>
-              <EmptyState title="Đề thi chưa có nội dung" />
             </Card>
-          ) : (
-            exam.sections.map((sec, sIdx) => (
-              <Card key={sec.id}>
-                <CardHeader
-                  title={
-                    [sec.label, sec.title].filter(Boolean).join(' · ') ||
-                    `Phần ${sIdx + 1}`
-                  }
-                  action={
-                    sec.points !== null && sec.points !== undefined ? (
-                      <Badge tone="neutral">{sec.points} điểm</Badge>
-                    ) : undefined
-                  }
-                />
-                <div className="p-4 space-y-4">
-                  {sec.introduction && sec.introduction.length > 0 && (
-                    <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3">
-                      <ContentBlocksRenderer blocks={sec.introduction} />
-                    </div>
-                  )}
-
-                  {sec.items.map((item, iIdx) => (
-                    <div
-                      key={item.id}
-                      className="border-b border-[#DADCE0] last:border-b-0 pb-4 last:pb-0"
-                    >
-                      {item.itemType === 'QUESTION' && item.question && (
-                        <QuestionRenderer
-                          key={`${item.question.id}-${showAllAnswers}`}
-                          question={item.question}
-                          displayPrefix={item.displayNumber || `Câu ${iIdx + 1}`}
-                          pointsOverride={item.pointsOverride}
-                          showAnswerDefault={showAllAnswers}
-                          onOpenComments={setCommentQuestion}
-                          actions={
-                            canEditQuestion(item.question) ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                onClick={() =>
-                                  setEditingQuestion(item.question!)
-                                }
-                              >
-                                Sửa
-                              </Button>
-                            ) : undefined
-                          }
-                        />
-                      )}
-
-                      {item.itemType === 'QUESTION_GROUP' &&
-                        item.questionGroup && (
-                          <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                {item.displayNumber && (
-                                  <span className="text-[14px] font-semibold">
-                                    {item.displayNumber}
-                                  </span>
-                                )}
-                                <Badge tone="blue">Nhóm câu hỏi</Badge>
-                                <span className="text-[14px] font-semibold text-[#202124]">
-                                  {item.questionGroup.title ||
-                                    item.questionGroup.label}
-                                </span>
-                              </div>
-                              {canEditGroup(item.questionGroup) && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                  onClick={() =>
-                                    openEditGroupDrawer(item.questionGroup!)
-                                  }
-                                >
-                                  Sửa ngữ liệu
-                                </Button>
-                              )}
-                            </div>
-                            <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-3">
-                              <ContentBlocksRenderer
-                                blocks={item.questionGroup.introduction}
-                              />
-                            </div>
-                            <div className="space-y-4 pl-4 border-l border-[#DADCE0]">
-                              {item.questionGroup.questions.map((gq, gIdx) => (
-                                <QuestionRenderer
-                                  key={`${gq.itemId}-${showAllAnswers}`}
-                                  question={gq.question}
-                                  displayPrefix={`Câu ${gIdx + 1}`}
-                                  pointsOverride={gq.pointsOverride}
-                                  showAnswerDefault={showAllAnswers}
-                                  onOpenComments={setCommentQuestion}
-                                  actions={
-                                    canEditQuestion(gq.question) ? (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                                        onClick={() =>
-                                          setEditingQuestion(gq.question)
-                                        }
-                                      >
-                                        Sửa
-                                      </Button>
-                                    ) : undefined
-                                  }
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            ))
-          )}
-
-          {exam.closing && exam.closing.length > 0 && (
-            <Card className="p-4">
-              <ContentBlocksRenderer blocks={exam.closing} />
-            </Card>
-          )}
+          ))}
         </div>
       )}
+
+      {exam.closing && exam.closing.length > 0 && (
+        <Card
+          onDoubleClick={() => canEdit && setMetaOpen(true)}
+          title={canEdit ? 'Nhấn đúp để sửa lời kết' : undefined}
+          className={`p-4 ${canEdit ? 'hover:border-[#AECBFA] transition-colors' : ''}`}
+        >
+          <ContentBlocksRenderer blocks={exam.closing} />
+        </Card>
+      )}
+
+      {/* Centered Exam Metadata Edit Modal */}
+      <Modal
+        open={metaOpen}
+        onClose={() => !savingMeta && setMetaOpen(false)}
+        title="Sửa thông tin đề thi"
+        size="xl"
+      >
+        <form onSubmit={handleSaveMeta} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <Input
+                label="Tiêu đề đề thi"
+                required
+                value={metaForm.title}
+                onChange={(e) =>
+                  setMetaForm({ ...metaForm, title: e.target.value })
+                }
+              />
+            </div>
+            <Select
+              label="Hiển thị"
+              value={metaForm.visibility}
+              onChange={(e) =>
+                setMetaForm({
+                  ...metaForm,
+                  visibility: e.target.value as ContentVisibility,
+                })
+              }
+            >
+              <option value="PUBLIC">Công khai</option>
+              <option value="PRIVATE">Riêng tư</option>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Input
+              label="Môn học"
+              value={metaForm.subject}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, subject: e.target.value })
+              }
+            />
+            <Input
+              label="Khối"
+              value={metaForm.grade}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, grade: e.target.value })
+              }
+            />
+            <Input
+              label="Thời gian (phút)"
+              type="number"
+              min="1"
+              value={metaForm.durationMinutes}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, durationMinutes: e.target.value })
+              }
+            />
+            <Input
+              label="Tổng điểm"
+              type="number"
+              step="0.25"
+              value={metaForm.totalPoints}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, totalPoints: e.target.value })
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <Input
+              label="Kỳ thi"
+              value={metaForm.examType}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, examType: e.target.value })
+              }
+            />
+            <Input
+              label="Mã đề"
+              value={metaForm.examCode}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, examCode: e.target.value })
+              }
+            />
+            <Input
+              label="Năm học"
+              value={metaForm.schoolYear}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, schoolYear: e.target.value })
+              }
+            />
+            <Input
+              label="Đơn vị"
+              value={metaForm.organization}
+              onChange={(e) =>
+                setMetaForm({ ...metaForm, organization: e.target.value })
+              }
+            />
+          </div>
+
+          <ContentBlocksEditor
+            label="Hướng dẫn đầu đề"
+            value={instructions}
+            onChange={setInstructions}
+            compact
+            visibility={metaForm.visibility}
+          />
+
+          <ContentBlocksEditor
+            label="Lời kết cuối đề"
+            value={closing}
+            onChange={setClosing}
+            compact
+            visibility={metaForm.visibility}
+          />
+
+          <div className="flex justify-end gap-2 border-t border-[#DADCE0] pt-3">
+            <Button
+              variant="secondary"
+              onClick={() => setMetaOpen(false)}
+              disabled={savingMeta}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={savingMeta}
+              icon={<Save className="h-4 w-4" strokeWidth={1.75} />}
+            >
+              Lưu thông tin
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={sectionModalOpen}
         onClose={() => setSectionModalOpen(false)}
         title={editingSection ? 'Cập nhật phần thi' : 'Thêm phần thi'}
-        className="max-w-[680px]"
+        size="lg"
       >
         <form onSubmit={handleSaveSection} className="space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1429,7 +1523,7 @@ export function ExamDetailPage() {
         open={Boolean(addTargetSectionId)}
         onClose={() => setAddTargetSectionId(null)}
         title="Thêm câu hỏi / nhóm vào phần thi"
-        className="max-w-[840px]"
+        size="xl"
       >
         <div className="space-y-4">
           <div className="flex flex-wrap gap-1.5 rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-1">
@@ -1447,7 +1541,7 @@ export function ExamDetailPage() {
                 onClick={() => setItemMode(m.id)}
                 className={`rounded-[4px] px-3 py-1 text-[13px] font-medium cursor-pointer ${
                   itemMode === m.id
-                    ? 'bg-white text-[#1A73E8]'
+                    ? 'bg-white text-[#1D5CE5]'
                     : 'text-[#5F6368]'
                 }`}
               >
@@ -1459,7 +1553,7 @@ export function ExamDetailPage() {
           {itemMode === 'EXISTING_QUESTION' && (
             <div className="space-y-3">
               <Input
-                placeholder="Tìm nội dung câu hỏi..."
+                placeholder="Tìm nội dung hoặc ID câu hỏi..."
                 value={pickerKeyword}
                 onChange={(e) => setPickerKeyword(e.target.value)}
               />
@@ -1528,22 +1622,20 @@ export function ExamDetailPage() {
           )}
 
           {itemMode === 'NEW_QUESTION' && (
-            <div className="max-h-[70vh] overflow-y-auto pr-1">
-              <QuestionForm
-                defaultSubject={exam.subject || ''}
-                defaultGrade={exam.grade || ''}
-                submitLabel="Tạo & gắn vào đề"
-                loading={addingItems}
-                onCancel={() => setAddTargetSectionId(null)}
-                onSubmit={handleAddNewQuestion}
-              />
-            </div>
+            <QuestionForm
+              defaultSubject={exam.subject || ''}
+              defaultGrade={exam.grade || ''}
+              submitLabel="Tạo & gắn vào đề"
+              loading={addingItems}
+              onCancel={() => setAddTargetSectionId(null)}
+              onSubmit={handleAddNewQuestion}
+            />
           )}
 
           {itemMode === 'EXISTING_QUESTION_GROUP' && (
             <div className="space-y-3">
               <Input
-                placeholder="Tìm nhóm câu hỏi..."
+                placeholder="Tìm nhóm câu hỏi hoặc ID..."
                 value={pickerKeyword}
                 onChange={(e) => setPickerKeyword(e.target.value)}
               />
