@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -141,6 +142,9 @@ export function ExamMatricesPage() {
     try {
       await examMatricesApi.deleteMatrix(deletingMatrix.id);
       setDeletingMatrix(null);
+      if (page > 0 && matricesQuery.data && matricesQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa mẫu ma trận');
       await queryClient.invalidateQueries({ queryKey: ['exam-matrices'] });
     } catch (err) {
@@ -315,11 +319,26 @@ export function ExamMatricesPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
-        ) : !matricesQuery.data || matricesQuery.data.items.length === 0 ? (
-          <EmptyState
-            title="Chưa có mẫu ma trận đề thi"
-            icon={<Grid3x3 className="h-7 w-7" strokeWidth={1.5} />}
+        ) : matricesQuery.isError ? (
+          <QueryErrorState
+            error={matricesQuery.error}
+            onRetry={() => void matricesQuery.refetch()}
           />
+        ) : !matricesQuery.data || matricesQuery.data.items.length === 0 ? (
+          <>
+            <EmptyState
+              title="Chưa có mẫu ma trận đề thi"
+              icon={<Grid3x3 className="h-7 w-7" strokeWidth={1.5} />}
+            />
+            {matricesQuery.data && page > 0 && matricesQuery.data.totalElements > 0 && (
+              <Pagination
+                page={matricesQuery.data.page}
+                totalPages={matricesQuery.data.totalPages}
+                totalElements={matricesQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>

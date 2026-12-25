@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -116,6 +117,8 @@ export function CourseDetailPage() {
   const [deletingLesson, setDeletingLesson] =
     useState<LessonSummaryInTreeResponse | null>(null);
   const [busyDelete, setBusyDelete] = useState(false);
+  const [reorderingChapter, setReorderingChapter] = useState(false);
+  const [reorderingLesson, setReorderingLesson] = useState(false);
 
   const courseQuery = useQuery({
     queryKey: ['course', courseId],
@@ -136,6 +139,12 @@ export function CourseDetailPage() {
       classroomQuery.data?.myRole === 'OWNER' ||
       classroomQuery.data?.myRole === 'CO_TEACHER',
   );
+
+  useEffect(() => {
+    if (course && !classroomQuery.isLoading && !canManage && tab === 'progress') {
+      setTab('curriculum');
+    }
+  }, [course, classroomQuery.isLoading, canManage, tab]);
 
   const progressQuery = useQuery({
     queryKey: ['course', courseId, 'progress'],
@@ -253,18 +262,34 @@ export function CourseDetailPage() {
     }
   };
 
+  useEffect(() => {
+    setTab('curriculum');
+    setEditCourseOpen(false);
+    setCloneOpen(false);
+    setChapterModalOpen(false);
+    setEditingChapter(null);
+    setLessonModalOpen(false);
+    setEditingLesson(null);
+    setDeleteCourseOpen(false);
+    setDeletingChapter(null);
+    setDeletingLesson(null);
+  }, [courseId]);
+
   const handleReorderChapter = async (index: number, dir: -1 | 1) => {
-    if (!course) return;
+    if (!course || reorderingChapter) return;
     const target = index + dir;
     if (target < 0 || target >= course.chapters.length) return;
     const orderedIds = course.chapters.map((c) => c.id);
     const [moved] = orderedIds.splice(index, 1);
     orderedIds.splice(target, 0, moved);
+    setReorderingChapter(true);
     try {
       await coursesApi.reorderChapters(courseId, orderedIds);
       await refreshCourse();
     } catch (err) {
       toast.error(toAppApiError(err).message);
+    } finally {
+      setReorderingChapter(false);
     }
   };
 
@@ -349,16 +374,20 @@ export function CourseDetailPage() {
     index: number,
     dir: -1 | 1,
   ) => {
+    if (reorderingLesson) return;
     const target = index + dir;
     if (target < 0 || target >= chapter.lessons.length) return;
     const orderedIds = chapter.lessons.map((l) => l.id);
     const [moved] = orderedIds.splice(index, 1);
     orderedIds.splice(target, 0, moved);
+    setReorderingLesson(true);
     try {
       await lessonsApi.reorderLessons(courseId, chapter.id, orderedIds);
       await refreshCourse();
     } catch (err) {
       toast.error(toAppApiError(err).message);
+    } finally {
+      setReorderingLesson(false);
     }
   };
 
@@ -395,6 +424,15 @@ export function CourseDetailPage() {
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (courseQuery.isError) {
+    return (
+      <QueryErrorState
+        error={courseQuery.error}
+        onRetry={() => void courseQuery.refetch()}
+      />
     );
   }
 
@@ -555,7 +593,7 @@ export function CourseDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={chIdx === 0}
+                          disabled={chIdx === 0 || reorderingChapter}
                           onClick={() => handleReorderChapter(chIdx, -1)}
                           icon={<ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -563,7 +601,7 @@ export function CourseDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={chIdx === course.chapters.length - 1}
+                          disabled={chIdx === course.chapters.length - 1 || reorderingChapter}
                           onClick={() => handleReorderChapter(chIdx, 1)}
                           icon={<ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -651,7 +689,7 @@ export function CourseDetailPage() {
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#5F6368]">
                             <span>{lesson.itemCount} mục nội dung</span>
-                            {lesson.estimatedMinutes && (
+                            {(lesson.estimatedMinutes ?? 0) > 0 && (
                               <span>· ~{lesson.estimatedMinutes} phút</span>
                             )}
                             {lesson.locked && lesson.lockReason && (
@@ -669,7 +707,7 @@ export function CourseDetailPage() {
                                 size="sm"
                                 variant="ghost"
                                 className="px-2"
-                                disabled={lIdx === 0}
+                                disabled={lIdx === 0 || reorderingLesson}
                                 onClick={() =>
                                   handleReorderLesson(chapter, lIdx, -1)
                                 }
@@ -679,7 +717,7 @@ export function CourseDetailPage() {
                                 size="sm"
                                 variant="ghost"
                                 className="px-2"
-                                disabled={lIdx === chapter.lessons.length - 1}
+                                disabled={lIdx === chapter.lessons.length - 1 || reorderingLesson}
                                 onClick={() =>
                                   handleReorderLesson(chapter, lIdx, 1)
                                 }
@@ -741,6 +779,13 @@ export function CourseDetailPage() {
         <div className="space-y-4">
           {progressQuery.isLoading ? (
             <Skeleton className="h-48 w-full" />
+          ) : progressQuery.isError ? (
+            <Card className="p-4">
+              <QueryErrorState
+                error={progressQuery.error}
+                onRetry={() => void progressQuery.refetch()}
+              />
+            </Card>
           ) : !progressQuery.data ? (
             <EmptyState title="Chưa có dữ liệu tiến độ" />
           ) : (

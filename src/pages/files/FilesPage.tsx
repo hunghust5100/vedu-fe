@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -134,10 +135,16 @@ export function FilesPage() {
   const handleCopyId = async (id: string) => {
     try {
       await navigator.clipboard.writeText(id);
+      toast.info('Đã sao chép File ID');
     } catch {
-      // ignore headless fallback
+      toast.error('Không thể sao chép vào clipboard');
     }
-    toast.info('Đã sao chép File ID');
+  };
+
+  const closeUploadModal = () => {
+    if (uploading) return;
+    setUploadOpen(false);
+    setSelectedFile(null);
   };
 
   const handleDeleteConfirm = async () => {
@@ -146,6 +153,9 @@ export function FilesPage() {
     try {
       await filesApi.deleteFile(deletingFile.id);
       setDeletingFile(null);
+      if (page > 0 && filesQuery.data && filesQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã đánh dấu xóa tệp');
       await queryClient.invalidateQueries({ queryKey: ['files'] });
     } catch (err) {
@@ -229,8 +239,23 @@ export function FilesPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : filesQuery.isError ? (
+          <QueryErrorState
+            error={filesQuery.error}
+            onRetry={() => void filesQuery.refetch()}
+          />
         ) : !filesQuery.data || filesQuery.data.items.length === 0 ? (
-          <EmptyState title="Chưa có tệp tin" />
+          <>
+            <EmptyState title="Chưa có tệp tin" />
+            {filesQuery.data && page > 0 && filesQuery.data.totalElements > 0 && (
+              <Pagination
+                page={filesQuery.data.page}
+                totalPages={filesQuery.data.totalPages}
+                totalElements={filesQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -347,7 +372,7 @@ export function FilesPage() {
 
       <Modal
         open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
+        onClose={closeUploadModal}
         title="Tải tệp lên"
       >
         <form onSubmit={handleUploadSubmit} className="space-y-3.5">
@@ -413,7 +438,7 @@ export function FilesPage() {
           <div className="flex justify-end gap-2 border-t border-[#DADCE0] pt-3">
             <Button
               variant="secondary"
-              onClick={() => setUploadOpen(false)}
+              onClick={closeUploadModal}
               disabled={uploading}
             >
               Hủy

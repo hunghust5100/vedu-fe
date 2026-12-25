@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -65,7 +66,6 @@ export function OutboxPage() {
 
   const refreshAll = async () => {
     await queryClient.invalidateQueries({ queryKey: ['outbox'] });
-    await queryClient.invalidateQueries({ queryKey: ['overview', 'outbox-stats'] });
   };
 
   const handleRelayNow = async () => {
@@ -188,6 +188,11 @@ export function OutboxPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : eventsQuery.isError ? (
+          <QueryErrorState
+            error={eventsQuery.error}
+            onRetry={() => void eventsQuery.refetch()}
+          />
         ) : !eventsQuery.data || eventsQuery.data.items.length === 0 ? (
           <EmptyState title="Không có sự kiện Outbox" />
         ) : (

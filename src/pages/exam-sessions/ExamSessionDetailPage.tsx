@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -134,9 +135,48 @@ export function ExamSessionDetailPage() {
   });
 
   const session = sessionQuery.data;
+  const classroomQuery = useQuery({
+    queryKey: ['classroom', session?.classroomId],
+    queryFn: () => classroomsApi.getClassroom(session!.classroomId!),
+    enabled: Boolean(
+      session?.classroomId &&
+        user?.role !== 'ADMIN' &&
+        session.ownerId !== user?.id,
+    ),
+    retry: false,
+  });
+
+  const isClassroomManager =
+    classroomQuery.data?.myRole === 'OWNER' ||
+    classroomQuery.data?.myRole === 'CO_TEACHER' ||
+    (classroomQuery.data?.ownerId !== undefined &&
+      classroomQuery.data.ownerId === user?.id);
+
   const canManage = Boolean(
-    session && (user?.role === 'ADMIN' || session.ownerId === user?.id),
+    session &&
+      (user?.role === 'ADMIN' ||
+        session.ownerId === user?.id ||
+        isClassroomManager),
   );
+
+  useEffect(() => {
+    setTab('overview');
+    setAccessPassword('');
+    setAssignees([]);
+    setAssigneeUserId('');
+    setExtraTime('0');
+    setExtraAttempts('0');
+    setEditOpen(false);
+    setPublishConfirm(false);
+    setDeleteConfirm(false);
+    setPublishGradesConfirm(false);
+  }, [id]);
+
+  useEffect(() => {
+    if (session && !canManage && tab !== 'overview') {
+      setTab('overview');
+    }
+  }, [session, canManage, tab]);
 
   const eligibilityQuery = useQuery({
     queryKey: ['exam-session', id, 'eligibility'],
@@ -306,7 +346,13 @@ export function ExamSessionDetailPage() {
           },
         ],
       });
-      setAssignees(list);
+      setAssignees((prev) => {
+        const map = new Map(prev.map((a) => [a.userId, a]));
+        for (const item of list) {
+          map.set(item.userId, item);
+        }
+        return Array.from(map.values());
+      });
       setAssigneeUserId('');
       setExtraTime('0');
       setExtraAttempts('0');
@@ -351,6 +397,15 @@ export function ExamSessionDetailPage() {
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (sessionQuery.isError) {
+    return (
+      <QueryErrorState
+        error={sessionQuery.error}
+        onRetry={() => void sessionQuery.refetch()}
+      />
     );
   }
 
@@ -790,6 +845,11 @@ export function ExamSessionDetailPage() {
           <Card className="overflow-hidden">
             {scoreboardQuery.isLoading ? (
               <Skeleton className="h-40 w-full" />
+            ) : scoreboardQuery.isError ? (
+              <QueryErrorState
+                error={scoreboardQuery.error}
+                onRetry={() => void scoreboardQuery.refetch()}
+              />
             ) : !scoreboardQuery.data || scoreboardQuery.data.rows.length === 0 ? (
               <EmptyState title="Chưa có học sinh nào nộp bài" />
             ) : (
@@ -859,6 +919,13 @@ export function ExamSessionDetailPage() {
         <div className="space-y-4">
           {analyticsQuery.isLoading ? (
             <Skeleton className="h-48 w-full" />
+          ) : analyticsQuery.isError ? (
+            <Card className="p-4">
+              <QueryErrorState
+                error={analyticsQuery.error}
+                onRetry={() => void analyticsQuery.refetch()}
+              />
+            </Card>
           ) : !analyticsQuery.data ? (
             <EmptyState title="Chưa có dữ liệu phân tích" />
           ) : (

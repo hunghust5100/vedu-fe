@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Eye, MessageSquare } from 'lucide-react';
 import { commentsApi } from '@/api/comments.api';
@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDateTime, formatInitials, formatRoleLabel } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
@@ -31,6 +32,8 @@ export function InboxPage() {
     null,
   );
   const [loadingQuestion, setLoadingQuestion] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const drawerReqIdRef = useRef(0);
 
   const inboxQuery = useQuery({
     queryKey: ['inbox', resolvedFilter, page],
@@ -49,22 +52,37 @@ export function InboxPage() {
   });
 
   const openThreadDrawer = async (item: CommentInboxItemResponse) => {
+    const reqId = ++drawerReqIdRef.current;
     setActiveItem(item);
     setQuestionDetail(null);
     setLoadingQuestion(true);
     try {
       const q = await questionsApi.getQuestion(item.questionId, true);
+      if (reqId !== drawerReqIdRef.current) return;
       setQuestionDetail(q);
     } catch (err) {
+      if (reqId !== drawerReqIdRef.current) return;
       toast.error(toAppApiError(err).message);
     } finally {
-      setLoadingQuestion(false);
+      if (reqId === drawerReqIdRef.current) {
+        setLoadingQuestion(false);
+      }
     }
   };
 
   const handleToggleResolve = async (item: CommentInboxItemResponse) => {
+    if (togglingId === item.id) return;
+    setTogglingId(item.id);
     try {
       await commentsApi.toggleResolve(item.questionId, item.id, !item.resolved);
+      if (
+        resolvedFilter !== 'all' &&
+        page > 0 &&
+        inboxQuery.data &&
+        inboxQuery.data.items.length === 1
+      ) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success(
         item.resolved ? 'Đã mở lại thắc mắc' : 'Đã đánh dấu giải đáp',
       );
@@ -74,6 +92,8 @@ export function InboxPage() {
       ]);
     } catch (err) {
       toast.error(toAppApiError(err).message);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -111,12 +131,27 @@ export function InboxPage() {
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
+      ) : inboxQuery.isError ? (
+        <Card className="p-4">
+          <QueryErrorState
+            error={inboxQuery.error}
+            onRetry={() => void inboxQuery.refetch()}
+          />
+        </Card>
       ) : !inboxQuery.data || inboxQuery.data.items.length === 0 ? (
         <Card>
           <EmptyState
             title="Không có thắc mắc"
             icon={<MessageSquare className="h-7 w-7" strokeWidth={1.5} />}
           />
+          {inboxQuery.data && page > 0 && inboxQuery.data.totalElements > 0 && (
+            <Pagination
+              page={inboxQuery.data.page}
+              totalPages={inboxQuery.data.totalPages}
+              totalElements={inboxQuery.data.totalElements}
+              onPageChange={setPage}
+            />
+          )}
         </Card>
       ) : (
         <div className="space-y-3">
@@ -161,6 +196,7 @@ export function InboxPage() {
                   <Button
                     size="sm"
                     variant="secondary"
+                    loading={togglingId === item.id}
                     icon={<CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
                     onClick={() => handleToggleResolve(item)}
                   >

@@ -14,6 +14,7 @@ import { overviewApi } from '@/api/overview.api';
 import { VeduLogo } from '@/components/brand/VeduLogo';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { formatRoleLabel } from '@/lib/format';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/authStore';
 import { useLayoutStore } from '@/store/layoutStore';
 import { toast } from '@/store/toastStore';
@@ -77,6 +78,7 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
       // ignore remote error, still clear local session
     } finally {
       clearSession();
+      queryClient.clear();
       toast.info('Đã đăng xuất');
       navigate('/login', { replace: true });
     }
@@ -123,7 +125,7 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm kiếm đề thi, câu hỏi..."
+            placeholder="Tìm kiếm đề thi (#mã hoặc từ khóa)..."
             className="h-9 w-full rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] pl-9 pr-3 text-[13px] text-[#202124] placeholder:text-[#5F6368] focus:bg-white focus:border-[#1D5CE5] focus:outline-none focus:ring-2 focus:ring-[#EBF2FF]"
           />
         </div>

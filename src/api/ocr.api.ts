@@ -37,7 +37,9 @@ export const ocrApi = {
   },
 
   async submitJob(payload: CreateOcrJobRequest): Promise<OcrJobResponse> {
-    const res = await http.post<ApiResponse<OcrJobResponse>>('/ocr/jobs', payload);
+    const res = await http.post<ApiResponse<OcrJobResponse>>('/ocr/jobs', payload, {
+      timeout: payload.sync ? 310_000 : undefined,
+    });
     return res.data.data;
   },
 
@@ -54,6 +56,7 @@ export const ocrApi = {
     const res = await http.post<ApiResponse<OcrJobResponse>>('/ocr/jobs/upload', formData, {
       params: compactParams(params),
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: params?.sync ? 310_000 : undefined,
     });
     return res.data.data;
   },

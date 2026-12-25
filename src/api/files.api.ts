@@ -112,10 +112,16 @@ export const filesApi = {
       category,
       visibility,
     });
-    await axios.put(presigned.uploadUrl, file, {
-      headers: presigned.requiredHeaders,
-    });
-    return this.confirmPresignedUpload(presigned.fileId);
+    try {
+      await axios.put(presigned.uploadUrl, file, {
+        headers: presigned.requiredHeaders,
+        timeout: 120_000,
+      });
+      return await this.confirmPresignedUpload(presigned.fileId);
+    } catch (err) {
+      await this.deleteFile(presigned.fileId).catch(() => {});
+      throw err;
+    }
   },
 
   async searchFiles(params: FileSearchParams = {}): Promise<PageResponse<FileResponse>> {

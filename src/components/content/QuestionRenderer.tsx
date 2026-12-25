@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, CheckCircle2, Eye, EyeOff, MessageSquare } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -33,6 +33,22 @@ export function QuestionRenderer({
   const [revealAnswer, setRevealAnswer] = useState(showAnswerDefault);
   const answer = question.answer;
   const payload = question.payload;
+
+  useEffect(() => {
+    setRevealAnswer(showAnswerDefault);
+  }, [question.id, showAnswerDefault]);
+
+  const hasEssayRevealable =
+    payload.type === 'ESSAY' &&
+    Boolean(
+      payload.rubric?.length ||
+        payload.parts?.some(
+          (p) => (p.answer && p.answer.length > 0) || (p.solution && p.solution.length > 0),
+        ),
+    );
+  const hasAnswerContent = Boolean(
+    question.answer || question.solution?.length || hasEssayRevealable,
+  );
 
   const isVisibleAnswer = showAnswerDefault || revealAnswer;
   const effectivePoints = pointsOverride ?? question.defaultPoints;
@@ -75,7 +91,7 @@ export function QuestionRenderer({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {(question.answer || question.solution?.length) && !showAnswerDefault && (
+            {hasAnswerContent && !showAnswerDefault && (
               <Button
                 size="sm"
                 variant="ghost"
@@ -328,6 +344,14 @@ export function QuestionRenderer({
                   {isVisibleAnswer && part.answer && part.answer.length > 0 && (
                     <div className="rounded-[6px] bg-[#E6F4EA]/70 px-3 py-2">
                       <ContentBlocksRenderer blocks={part.answer} compact />
+                    </div>
+                  )}
+                  {isVisibleAnswer && part.solution && part.solution.length > 0 && (
+                    <div className="rounded-[6px] border border-[#AECBFA] bg-[#E8F0FE]/45 px-3 py-2 space-y-1">
+                      <div className="text-[11px] font-semibold text-[#1A73E8]">
+                        Lời giải ý {part.label}
+                      </div>
+                      <ContentBlocksRenderer blocks={part.solution} compact />
                     </div>
                   )}
                 </div>

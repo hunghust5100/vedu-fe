@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -26,11 +27,14 @@ import {
   formatStatusLabel,
 } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
+import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import type { UserResponse, UserRole, UserStatus } from '@/types/auth';
 
 export function UsersPage() {
   const queryClient = useQueryClient();
+  const currentUser = useAuthStore((s) => s.user);
+  const setCurrentUser = useAuthStore((s) => s.setUser);
 
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | ''>('');
@@ -130,12 +134,16 @@ export function UsersPage() {
     if (!editingUser) return;
     setSavingEdit(true);
     try {
-      await usersApi.updateUser(editingUser.id, {
+      const updated = await usersApi.updateUser(editingUser.id, {
         fullName: editForm.fullName.trim(),
         phoneNumber: editForm.phoneNumber.trim() || undefined,
+        avatarUrl: editingUser.avatarUrl || undefined,
         dateOfBirth: editForm.dateOfBirth || undefined,
-        role: editForm.role,
+        role: editingUser.id === currentUser?.id ? editingUser.role : editForm.role,
       });
+      if (editingUser.id === currentUser?.id) {
+        setCurrentUser(updated);
+      }
       setEditingUser(null);
       toast.success('Đã cập nhật người dùng');
       await invalidate();
@@ -188,6 +196,9 @@ export function UsersPage() {
     try {
       await usersApi.deleteUser(deletingUser.id);
       setDeletingUser(null);
+      if (page > 0 && usersQuery.data && usersQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa người dùng');
       await invalidate();
     } catch (err) {
@@ -256,8 +267,23 @@ export function UsersPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : usersQuery.isError ? (
+          <QueryErrorState
+            error={usersQuery.error}
+            onRetry={() => void usersQuery.refetch()}
+          />
         ) : !usersQuery.data || usersQuery.data.items.length === 0 ? (
-          <EmptyState title="Không tìm thấy người dùng" />
+          <>
+            <EmptyState title="Không tìm thấy người dùng" />
+            {usersQuery.data && page > 0 && usersQuery.data.totalElements > 0 && (
+              <Pagination
+                page={usersQuery.data.page}
+                totalPages={usersQuery.data.totalPages}
+                totalElements={usersQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -302,6 +328,7 @@ export function UsersPage() {
                         <Select
                           containerClassName="w-36"
                           value={u.status}
+                          disabled={u.id === currentUser?.id}
                           onChange={(e) =>
                             handleStatusChange(u, e.target.value as UserStatus)
                           }
@@ -358,8 +385,9 @@ export function UsersPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            title="Xóa"
+                            title={u.id === currentUser?.id ? 'Không thể tự xóa tài khoản' : 'Xóa'}
                             aria-label="Xóa"
+                            disabled={u.id === currentUser?.id}
                             className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
                             icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
                             onClick={() => setDeletingUser(u)}
@@ -496,6 +524,7 @@ export function UsersPage() {
           <Select
             label="Vai trò"
             value={editForm.role}
+            disabled={editingUser?.id === currentUser?.id}
             onChange={(e) =>
               setEditForm({ ...editForm, role: e.target.value as UserRole })
             }

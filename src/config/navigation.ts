@@ -1,4 +1,5 @@
 import {
+  Activity,
   BarChart3,
   BookOpen,
   CheckSquare,
@@ -155,6 +156,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Người dùng',
         to: '/admin/users',
         icon: Users,
+        roles: ['ADMIN'],
+      },
+      {
+        id: 'outbox',
+        label: 'Outbox sự kiện',
+        to: '/admin/outbox',
+        icon: Activity,
         roles: ['ADMIN'],
       },
     ],

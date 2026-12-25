@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -198,6 +199,14 @@ export function TopicsPage() {
     try {
       await topicsApi.deleteTopic(deletingTopic.id);
       setDeletingTopic(null);
+      if (
+        viewMode === 'list' &&
+        page > 0 &&
+        listQuery.data &&
+        listQuery.data.items.length === 1
+      ) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa topic');
       await invalidateTopics();
     } catch (err) {
@@ -211,99 +220,115 @@ export function TopicsPage() {
     setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const filterTreeNodes = (nodes: TopicTreeNodeResponse[]): TopicTreeNodeResponse[] => {
+    const q = keyword.trim().toLowerCase();
+    const onlyArchived = statusFilter === 'ARCHIVED';
+    const result: TopicTreeNodeResponse[] = [];
+    for (const node of nodes) {
+      const filteredChildren = node.children ? filterTreeNodes(node.children) : [];
+      const matchesKw =
+        !q ||
+        node.fullPath.toLowerCase().includes(q) ||
+        node.name.toLowerCase().includes(q) ||
+        node.code.toLowerCase().includes(q);
+      const matchesStatus = !onlyArchived || node.status === 'ARCHIVED';
+      if ((matchesKw && matchesStatus) || filteredChildren.length > 0) {
+        result.push({ ...node, children: filteredChildren });
+      }
+    }
+    return result;
+  };
+
+  const filteredTree = treeQuery.data ? filterTreeNodes(treeQuery.data) : [];
+  const hasKeywordFilter = keyword.trim().length > 0;
+
   const renderTreeNodes = (nodes: TopicTreeNodeResponse[], level = 0) => {
     return nodes.map((node) => {
       const hasChildren = node.children && node.children.length > 0;
-      const isCollapsed = Boolean(collapsedIds[node.id]);
-      const matchesKeyword =
-        !keyword.trim() ||
-        node.fullPath.toLowerCase().includes(keyword.trim().toLowerCase()) ||
-        node.code.toLowerCase().includes(keyword.trim().toLowerCase());
+      const isCollapsed = hasKeywordFilter ? false : Boolean(collapsedIds[node.id]);
 
       return (
         <div key={node.id}>
-          {matchesKeyword && (
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DADCE0] px-4 py-2.5 hover:bg-[#F8F9FA]"
-              style={{ paddingLeft: `${16 + level * 24}px` }}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                {hasChildren ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleNode(node.id)}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#E8F0FE] hover:text-[#1A73E8] cursor-pointer"
-                  >
-                    {isCollapsed ? (
-                      <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
-                    )}
-                  </button>
-                ) : (
-                  <span className="inline-block w-6 shrink-0" />
-                )}
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DADCE0] px-4 py-2.5 hover:bg-[#F8F9FA]"
+            style={{ paddingLeft: `${16 + level * 24}px` }}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {hasChildren ? (
+                <button
+                  type="button"
+                  onClick={() => toggleNode(node.id)}
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#E8F0FE] hover:text-[#1A73E8] cursor-pointer"
+                >
+                  {isCollapsed ? (
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
+                  )}
+                </button>
+              ) : (
+                <span className="inline-block w-6 shrink-0" />
+              )}
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14px] font-medium text-[#202124]">
-                      {node.name}
-                    </span>
-                    <span className="font-mono text-[11px] text-[#5F6368]">
-                      {node.code}
-                    </span>
-                    <Badge tone="blue">{node.educationLevelLabel}</Badge>
-                    <Badge tone="neutral">{node.subject}</Badge>
-                    <Badge tone="neutral">{node.questionCount} câu</Badge>
-                    {node.status === 'ARCHIVED' && (
-                      <Badge tone="warning">Lưu trữ</Badge>
-                    )}
-                  </div>
-                  <div className="text-[12px] text-[#5F6368] truncate">
-                    {node.fullPath}
-                  </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[14px] font-medium text-[#202124]">
+                    {node.name}
+                  </span>
+                  <span className="font-mono text-[11px] text-[#5F6368]">
+                    {node.code}
+                  </span>
+                  <Badge tone="blue">{node.educationLevelLabel}</Badge>
+                  <Badge tone="neutral">{node.subject}</Badge>
+                  <Badge tone="neutral">{node.questionCount} câu</Badge>
+                  {node.status === 'ARCHIVED' && (
+                    <Badge tone="warning">Lưu trữ</Badge>
+                  )}
+                </div>
+                <div className="text-[12px] text-[#5F6368] truncate">
+                  {node.fullPath}
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center gap-1">
-                {node.depth < 5 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                    onClick={() =>
-                      openCreateModal({
-                        id: node.id,
-                        educationLevel: node.educationLevel,
-                        subject: node.subject,
-                      })
-                    }
-                  >
-                    Nhánh con
-                  </Button>
-                )}
+            <div className="flex items-center gap-1">
+              {node.depth < 5 && (
                 <Button
                   size="sm"
                   variant="ghost"
-                  icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                  onClick={() => openEditModal(node.id)}
-                >
-                  Sửa
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-[#C5221F] hover:bg-[#FCE8E6]"
-                  icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                  icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   onClick={() =>
-                    setDeletingTopic({ id: node.id, name: node.name })
+                    openCreateModal({
+                      id: node.id,
+                      educationLevel: node.educationLevel,
+                      subject: node.subject,
+                    })
                   }
                 >
-                  Xóa
+                  Nhánh con
                 </Button>
-              </div>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                onClick={() => openEditModal(node.id)}
+              >
+                Sửa
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-[#C5221F] hover:bg-[#FCE8E6]"
+                icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                onClick={() =>
+                  setDeletingTopic({ id: node.id, name: node.name })
+                }
+              >
+                Xóa
+              </Button>
             </div>
-          )}
+          </div>
 
           {hasChildren && !isCollapsed && renderTreeNodes(node.children, level + 1)}
         </div>
@@ -409,9 +434,14 @@ export function TopicsPage() {
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
-          ) : !treeQuery.data || treeQuery.data.length === 0 ? (
+          ) : treeQuery.isError ? (
+            <QueryErrorState
+              error={treeQuery.error}
+              onRetry={() => void treeQuery.refetch()}
+            />
+          ) : filteredTree.length === 0 ? (
             <EmptyState
-              title="Chưa có topic"
+              title="Chưa có topic phù hợp"
               action={
                 <Button variant="soft" onClick={() => openCreateModal()}>
                   Tạo topic đầu tiên
@@ -419,15 +449,30 @@ export function TopicsPage() {
               }
             />
           ) : (
-            <div>{renderTreeNodes(treeQuery.data)}</div>
+            <div>{renderTreeNodes(filteredTree)}</div>
           )
         ) : listQuery.isLoading ? (
           <div className="p-4 space-y-2">
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : listQuery.isError ? (
+          <QueryErrorState
+            error={listQuery.error}
+            onRetry={() => void listQuery.refetch()}
+          />
         ) : !listQuery.data || listQuery.data.items.length === 0 ? (
-          <EmptyState title="Không có topic phù hợp" />
+          <>
+            <EmptyState title="Không có topic phù hợp" />
+            {listQuery.data && page > 0 && listQuery.data.totalElements > 0 && (
+              <Pagination
+                page={listQuery.data.page}
+                totalPages={listQuery.data.totalPages}
+                totalElements={listQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -515,6 +560,7 @@ export function TopicsPage() {
                 setForm({
                   ...form,
                   educationLevel: e.target.value as EducationLevel,
+                  parentId: '',
                 })
               }
             >
@@ -530,7 +576,9 @@ export function TopicsPage() {
               label="Môn học"
               required
               value={form.subject}
-              onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, subject: e.target.value, parentId: '' })
+              }
               placeholder="Toán"
             />
           </div>
@@ -547,8 +595,11 @@ export function TopicsPage() {
             label="Chuyên đề cha"
             value={form.parentId}
             onChange={(val) => setForm({ ...form, parentId: val })}
+            educationLevel={form.educationLevel}
+            subject={form.subject.trim() || undefined}
+            excludeIds={form.id ? [form.id] : undefined}
             placeholder="Không có (Chuyên đề gốc)"
-            includeArchived
+            includeArchived={Boolean(form.id)}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

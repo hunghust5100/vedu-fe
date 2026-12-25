@@ -93,6 +93,9 @@ export function AttemptResultPage() {
 
   const correctCount = result.answers.filter((a) => a.correct === true).length;
   const wrongCount = result.answers.filter((a) => a.correct === false).length;
+  const hasCorrectness = result.answers.some(
+    (a) => a.correct !== null && a.correct !== undefined,
+  );
   const pendingCount = result.answers.filter(
     (a) => a.gradingStatus === 'PENDING_MANUAL',
   ).length;
@@ -166,9 +169,15 @@ export function AttemptResultPage() {
         <Card className="p-4">
           <div className="text-[12px] text-[#5F6368]">Đúng / Sai</div>
           <div className="mt-1 text-[20px] font-semibold tabular-nums">
-            <span className="text-[#137333]">{correctCount}</span>
-            <span className="text-[#5F6368]"> / </span>
-            <span className="text-[#C5221F]">{wrongCount}</span>
+            {hasCorrectness ? (
+              <>
+                <span className="text-[#137333]">{correctCount}</span>
+                <span className="text-[#5F6368]"> / </span>
+                <span className="text-[#C5221F]">{wrongCount}</span>
+              </>
+            ) : (
+              <span className="text-[#5F6368]">—</span>
+            )}
           </div>
         </Card>
         <Card className="p-4">

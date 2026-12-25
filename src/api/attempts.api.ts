@@ -64,6 +64,22 @@ export const attemptsApi = {
     return res.data.data;
   },
 
+  async getAttemptPaperWithMeta(
+    id: string,
+  ): Promise<{ paper: AttemptPaperResponse; serverTimeMs: number | null }> {
+    const res = await http.get<ApiResponse<AttemptPaperResponse>>(
+      `/attempts/${id}`,
+    );
+    const ts = res.data?.timestamp ? Date.parse(res.data.timestamp) : NaN;
+    const headerDate = res.headers?.date ? Date.parse(String(res.headers.date)) : NaN;
+    const serverTimeMs = Number.isFinite(ts)
+      ? ts
+      : Number.isFinite(headerDate)
+        ? headerDate
+        : null;
+    return { paper: res.data.data, serverTimeMs };
+  },
+
   async saveAnswers(
     id: string,
     payload: SaveAttemptAnswersRequest,

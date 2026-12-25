@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/components/ui/Table';
 import { formatStatusLabel, formatVisibilityLabel } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
+import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import type { ContentBlock, ContentVisibility } from '@/types/content';
 import type {
@@ -38,6 +40,9 @@ import type { EducationLevel } from '@/types/topic';
 export function QuestionGroupsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const canModify = (ownerId: string) =>
+    user?.role === 'ADMIN' || (user?.role === 'TEACHER' && ownerId === user.id);
 
   const [keyword, setKeyword] = useState('');
   const [numericIdText, setNumericIdText] = useState('');
@@ -94,6 +99,18 @@ export function QuestionGroupsPage() {
       }),
   });
 
+  const openCreateModal = () => {
+    setLabel('');
+    setTitle('');
+    setSubject('');
+    setGrade('');
+    setGroupTopicId('');
+    setStatus('ACTIVE');
+    setVisibility('PUBLIC');
+    setIntroduction([{ type: 'text', text: '' }]);
+    setCreateOpen(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanIntro = sanitizeContentBlocks(introduction);
@@ -130,6 +147,9 @@ export function QuestionGroupsPage() {
     try {
       await questionGroupsApi.deleteGroup(deletingGroup.id);
       setDeletingGroup(null);
+      if (page > 0 && groupsQuery.data && groupsQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa nhóm câu hỏi');
       await queryClient.invalidateQueries({ queryKey: ['question-groups'] });
     } catch (err) {
@@ -146,7 +166,7 @@ export function QuestionGroupsPage() {
         <Button
           variant="primary"
           icon={<Plus className="h-4 w-4" strokeWidth={1.75} />}
-          onClick={() => setCreateOpen(true)}
+          onClick={openCreateModal}
         >
           Tạo nhóm
         </Button>
@@ -176,6 +196,7 @@ export function QuestionGroupsPage() {
             value={educationLevel}
             onChange={(e) => {
               setEducationLevel(e.target.value as EducationLevel | '');
+              setTopicId('');
               setPage(0);
             }}
           >
@@ -185,6 +206,7 @@ export function QuestionGroupsPage() {
             <option value="THPT">THPT</option>
             <option value="DAI_HOC">Đại học</option>
             <option value="CHUNG_CHI">Chứng chỉ</option>
+            <option value="OTHER">Khác</option>
           </Select>
           <TopicTreeSelect
             value={topicId}
@@ -215,15 +237,30 @@ export function QuestionGroupsPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
-        ) : !groupsQuery.data || groupsQuery.data.items.length === 0 ? (
-          <EmptyState
-            title="Chưa có nhóm câu hỏi"
-            action={
-              <Button variant="soft" onClick={() => setCreateOpen(true)}>
-                Tạo nhóm đầu tiên
-              </Button>
-            }
+        ) : groupsQuery.isError ? (
+          <QueryErrorState
+            error={groupsQuery.error}
+            onRetry={() => void groupsQuery.refetch()}
           />
+        ) : !groupsQuery.data || groupsQuery.data.items.length === 0 ? (
+          <>
+            <EmptyState
+              title="Chưa có nhóm câu hỏi"
+              action={
+                <Button variant="soft" onClick={openCreateModal}>
+                  Tạo nhóm đầu tiên
+                </Button>
+              }
+            />
+            {groupsQuery.data && page > 0 && groupsQuery.data.totalElements > 0 && (
+              <Pagination
+                page={groupsQuery.data.page}
+                totalPages={groupsQuery.data.totalPages}
+                totalElements={groupsQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -294,15 +331,17 @@ export function QuestionGroupsPage() {
                         >
                           Chi tiết
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title="Xóa"
-                          aria-label="Xóa"
-                          className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                          icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                          onClick={() => setDeletingGroup(g)}
-                        />
+                        {canModify(g.ownerId) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title="Xóa"
+                            aria-label="Xóa"
+                            className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
+                            icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                            onClick={() => setDeletingGroup(g)}
+                          />
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

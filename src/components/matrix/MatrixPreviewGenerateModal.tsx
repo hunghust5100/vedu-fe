@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Dices, Eye, Play, RefreshCw } from 'lucide-react';
@@ -91,52 +91,54 @@ export function MatrixPreviewGenerateModal({
   const [availability, setAvailability] =
     useState<MatrixAvailabilityResponse | null>(null);
   const [preview, setPreview] = useState<MatrixPreviewResponse | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    setAvailability(null);
-    setPreview(null);
-    setSeedInput('');
-    setShortagePolicy('STRICT');
-    setVisibilityScope('ALL_ACCESSIBLE');
-    setExamCode('');
+    if (open && !wasOpenRef.current) {
+      setAvailability(null);
+      setPreview(null);
+      setSeedInput('');
+      setShortagePolicy('STRICT');
+      setVisibilityScope('ALL_ACCESSIBLE');
+      setExamCode('');
 
-    if (isSavedMode) {
-      setTitle(savedMatrixTitle ? `${savedMatrixTitle} (Bản sinh)` : '');
-      setSchoolYear(savedMatrixDefaults?.schoolYear ?? '');
-      setDurationMinutes(
-        savedMatrixDefaults?.durationMinutes
-          ? String(savedMatrixDefaults.durationMinutes)
-          : '',
-      );
-      setTotalPoints(
-        savedMatrixDefaults?.totalPoints !== null &&
-          savedMatrixDefaults?.totalPoints !== undefined
-          ? String(savedMatrixDefaults.totalPoints)
-          : '',
-      );
-      setVisibility(savedMatrixDefaults?.visibility ?? 'PRIVATE');
-    } else if (inlineSource) {
-      setTitle(inlineSource.title || 'Đề thi từ ma trận');
-      setSchoolYear(inlineSource.schoolYear ?? '');
-      setDurationMinutes(
-        inlineSource.durationMinutes ? String(inlineSource.durationMinutes) : '',
-      );
-      setTotalPoints(
-        inlineSource.totalPoints !== null &&
-          inlineSource.totalPoints !== undefined
-          ? String(inlineSource.totalPoints)
-          : '',
-      );
-      setVisibility(inlineSource.visibility ?? 'PRIVATE');
+      if (isSavedMode) {
+        setTitle(savedMatrixTitle ? `${savedMatrixTitle} (Bản sinh)` : '');
+        setSchoolYear(savedMatrixDefaults?.schoolYear ?? '');
+        setDurationMinutes(
+          savedMatrixDefaults?.durationMinutes
+            ? String(savedMatrixDefaults.durationMinutes)
+            : '',
+        );
+        setTotalPoints(
+          savedMatrixDefaults?.totalPoints !== null &&
+            savedMatrixDefaults?.totalPoints !== undefined
+            ? String(savedMatrixDefaults.totalPoints)
+            : '',
+        );
+        setVisibility(savedMatrixDefaults?.visibility ?? 'PRIVATE');
+      } else if (inlineSource) {
+        setTitle(inlineSource.title || 'Đề thi từ ma trận');
+        setSchoolYear(inlineSource.schoolYear ?? '');
+        setDurationMinutes(
+          inlineSource.durationMinutes ? String(inlineSource.durationMinutes) : '',
+        );
+        setTotalPoints(
+          inlineSource.totalPoints !== null &&
+            inlineSource.totalPoints !== undefined
+            ? String(inlineSource.totalPoints)
+            : '',
+        );
+        setVisibility(inlineSource.visibility ?? 'PRIVATE');
+      }
     }
+    wasOpenRef.current = open;
   }, [open, isSavedMode, savedMatrixTitle, savedMatrixDefaults, inlineSource]);
 
-  const parsedSeed = (() => {
+  const parsedSeed: string | null = (() => {
     const trimmed = seedInput.trim();
     if (!trimmed) return null;
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? Math.trunc(n) : null;
+    return /^-?\d+$/.test(trimmed) ? trimmed : null;
   })();
 
   const handleCheckAvailability = async () => {
@@ -167,7 +169,7 @@ export function MatrixPreviewGenerateModal({
     }
   };
 
-  const handlePreview = async (overrideSeed?: number | null) => {
+  const handlePreview = async (overrideSeed?: string | null) => {
     setPreviewing(true);
     try {
       const effectiveSeed =
@@ -241,15 +243,13 @@ export function MatrixPreviewGenerateModal({
                 grade: inlineSource.grade || null,
                 examType: inlineSource.examType || null,
                 examCode: examCode.trim() || null,
-                schoolYear: schoolYear.trim() || inlineSource.schoolYear || null,
+                schoolYear: schoolYear.trim() || null,
                 organization: inlineSource.organization || null,
                 language: inlineSource.language || null,
                 durationMinutes: durationMinutes
                   ? Number(durationMinutes)
-                  : inlineSource.durationMinutes || null,
-                totalPoints: totalPoints
-                  ? Number(totalPoints)
-                  : inlineSource.totalPoints ?? null,
+                  : null,
+                totalPoints: totalPoints ? Number(totalPoints) : null,
                 instructions: inlineSource.instructions ?? null,
                 closing: inlineSource.closing ?? null,
                 sections: inlineSource.sections,

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -97,6 +98,11 @@ export function MyAttemptsPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : query.isError ? (
+          <QueryErrorState
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          />
         ) : !query.data || query.data.items.length === 0 ? (
           <EmptyState
             title="Bạn chưa có lượt làm bài nào"

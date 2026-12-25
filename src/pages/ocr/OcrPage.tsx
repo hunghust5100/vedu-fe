@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,6 +19,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -64,6 +65,8 @@ export function OcrPage() {
 
   const [sourceMode, setSourceMode] = useState<'upload' | 'existing'>('upload');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const detailReqIdRef = useRef(0);
   const [sourceFileId, setSourceFileId] = useState('');
   const [configCode, setConfigCode] = useState('');
   const [autoImport, setAutoImport] = useState(true);
@@ -150,6 +153,8 @@ export function OcrPage() {
           autoImport,
         });
         setPdfFile(null);
+        if (pdfInputRef.current) pdfInputRef.current.value = '';
+        await queryClient.invalidateQueries({ queryKey: ['files'] });
       } else {
         if (!sourceFileId) {
           toast.warning('Vui lòng chọn tệp PDF');
@@ -179,19 +184,30 @@ export function OcrPage() {
   };
 
   const openDetail = async (jobId: string) => {
+    const reqId = ++detailReqIdRef.current;
     setLoadingDetail(true);
     try {
       const detail = await ocrApi.getJob(jobId);
+      if (reqId !== detailReqIdRef.current) return;
       setSelectedJob(detail);
       setImportTitle('');
       setImportSubject('');
       setImportGrade('');
       setImportVisibility('PRIVATE');
     } catch (err) {
+      if (reqId !== detailReqIdRef.current) return;
       toast.error(toAppApiError(err).message);
     } finally {
-      setLoadingDetail(false);
+      if (reqId === detailReqIdRef.current) {
+        setLoadingDetail(false);
+      }
     }
+  };
+
+  const closeDetailDrawer = () => {
+    detailReqIdRef.current += 1;
+    setLoadingDetail(false);
+    setSelectedJob(null);
   };
 
   const handleSync = async (jobId: string) => {
@@ -225,6 +241,7 @@ export function OcrPage() {
       toast.success(`Đã tạo đề thi #${exam.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['ocr', 'jobs'] });
       await queryClient.invalidateQueries({ queryKey: ['exams'] });
+      await queryClient.invalidateQueries({ queryKey: ['overview'] });
       setSelectedJob(null);
       navigate(`/exams/${exam.id}`);
     } catch (err) {
@@ -243,6 +260,9 @@ export function OcrPage() {
         setSelectedJob(null);
       }
       setDeletingJob(null);
+      if (page > 0 && jobsQuery.data && jobsQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa lịch sử nhập đề');
       await queryClient.invalidateQueries({ queryKey: ['ocr', 'jobs'] });
     } catch (err) {
@@ -302,6 +322,7 @@ export function OcrPage() {
                   Tệp PDF đề thi
                 </label>
                 <input
+                  ref={pdfInputRef}
                   type="file"
                   accept="application/pdf"
                   onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
@@ -419,11 +440,26 @@ export function OcrPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
-        ) : !jobsQuery.data || jobsQuery.data.items.length === 0 ? (
-          <EmptyState
-            title="Chưa có lịch sử nhập đề từ PDF"
-            icon={<ScanText className="h-7 w-7" strokeWidth={1.5} />}
+        ) : jobsQuery.isError ? (
+          <QueryErrorState
+            error={jobsQuery.error}
+            onRetry={() => void jobsQuery.refetch()}
           />
+        ) : !jobsQuery.data || jobsQuery.data.items.length === 0 ? (
+          <>
+            <EmptyState
+              title="Chưa có lịch sử nhập đề từ PDF"
+              icon={<ScanText className="h-7 w-7" strokeWidth={1.5} />}
+            />
+            {jobsQuery.data && page > 0 && jobsQuery.data.totalElements > 0 && (
+              <Pagination
+                page={jobsQuery.data.page}
+                totalPages={jobsQuery.data.totalPages}
+                totalElements={jobsQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -538,7 +574,7 @@ export function OcrPage() {
 
       <Drawer
         open={Boolean(selectedJob) || loadingDetail}
-        onClose={() => setSelectedJob(null)}
+        onClose={closeDetailDrawer}
         title={selectedJob?.sourceFilename || 'Chi tiết nhập đề từ PDF'}
         size="xl"
       >

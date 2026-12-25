@@ -13,6 +13,7 @@ interface TopicTreeSelectProps {
   placeholder?: string;
   disabled?: boolean;
   includeArchived?: boolean;
+  excludeIds?: string[];
   className?: string;
 }
 
@@ -22,10 +23,16 @@ interface FlatOption {
   questionCount: number;
 }
 
-function flattenTree(nodes: TopicTreeNodeResponse[]): FlatOption[] {
+function flattenTree(
+  nodes: TopicTreeNodeResponse[],
+  excludeSet?: Set<string>,
+): FlatOption[] {
   const result: FlatOption[] = [];
   const walk = (list: TopicTreeNodeResponse[], level: number) => {
     for (const node of list) {
+      if (excludeSet?.has(node.id)) {
+        continue;
+      }
       const prefix = level > 0 ? `${'— '.repeat(level)}` : '';
       result.push({
         id: node.id,
@@ -50,6 +57,7 @@ export function TopicTreeSelect({
   placeholder = 'Tất cả topic',
   disabled,
   includeArchived = false,
+  excludeIds,
   className,
 }: TopicTreeSelectProps) {
   const { data: tree = [], isLoading } = useQuery({
@@ -63,7 +71,11 @@ export function TopicTreeSelect({
     staleTime: 30_000,
   });
 
-  const options = useMemo(() => flattenTree(tree), [tree]);
+  const excludeKey = (excludeIds ?? []).join(',');
+  const options = useMemo(
+    () => flattenTree(tree, excludeIds?.length ? new Set(excludeIds) : undefined),
+    [tree, excludeKey],
+  );
 
   return (
     <Select

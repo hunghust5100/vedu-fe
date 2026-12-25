@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -113,7 +114,7 @@ export function GradingQueuePage() {
           <Select
             value={statusFilter}
             onChange={(e) => {
-              setStatusFilter(e.target.value as AttemptStatus | '');
+              setStatusFilter(e.target.value as AttemptStatus);
               setPage(0);
             }}
           >
@@ -121,7 +122,6 @@ export function GradingQueuePage() {
             <option value="GRADED">Đã chấm xong</option>
             <option value="AUTO_GRADED">Đã tự chấm</option>
             <option value="SUBMITTED">Đã nộp</option>
-            <option value="">Tất cả trạng thái</option>
           </Select>
         </div>
       </Card>
@@ -132,6 +132,11 @@ export function GradingQueuePage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : queueQuery.isError ? (
+          <QueryErrorState
+            error={queueQuery.error}
+            onRetry={() => void queueQuery.refetch()}
+          />
         ) : !queueQuery.data || queueQuery.data.items.length === 0 ? (
           <EmptyState
             title="Không có bài nộp nào trong hàng đợi"
@@ -195,9 +200,10 @@ export function GradingQueuePage() {
                       <Button
                         size="sm"
                         variant="soft"
-                        onClick={() =>
-                          navigate(`/grading/attempts/${item.attemptId}`)
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/grading/attempts/${item.attemptId}`);
+                        }}
                       >
                         Chấm bài
                       </Button>

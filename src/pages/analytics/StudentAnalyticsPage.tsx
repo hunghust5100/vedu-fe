@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   TableCell,
@@ -36,6 +37,15 @@ export function StudentAnalyticsPage() {
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (query.isError) {
+    return (
+      <QueryErrorState
+        error={query.error}
+        onRetry={() => void query.refetch()}
+      />
     );
   }
 
@@ -124,7 +134,7 @@ export function StudentAnalyticsPage() {
               <div key={t.topicId || idx} className="space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   <span className="font-medium text-[#202124]">
-                    {t.fullPath || t.topicName}
+                    {t.fullPath || t.topicName || 'Chưa phân chuyên đề'}
                   </span>
                   <div className="flex items-center gap-2 tabular-nums">
                     <span className="text-[12px] text-[#5F6368]">

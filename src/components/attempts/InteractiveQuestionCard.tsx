@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Flag,
@@ -59,6 +59,10 @@ export function InteractiveQuestionCard({
   const [uploading, setUploading] = useState(false);
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
   const payload = question.payload;
+  const responseRef = useRef(response);
+  const attachmentIdsRef = useRef(attachmentFileIds);
+  responseRef.current = response;
+  attachmentIdsRef.current = attachmentFileIds;
 
   const handleUploadAttachment = async (file: File) => {
     setUploading(true);
@@ -69,7 +73,11 @@ export function InteractiveQuestionCard({
         'PRIVATE',
       );
       setFileNames((prev) => ({ ...prev, [uploaded.id]: uploaded.originalFilename }));
-      onChange(response, [...attachmentFileIds, uploaded.id]);
+      const currentAtt = attachmentIdsRef.current;
+      const nextAtt = currentAtt.includes(uploaded.id)
+        ? currentAtt
+        : [...currentAtt, uploaded.id];
+      onChange(responseRef.current, nextAtt);
       toast.success(`Đã đính kèm ${uploaded.originalFilename}`);
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -180,7 +188,7 @@ export function InteractiveQuestionCard({
           <p className="text-[12px] text-[#5F6368]">Có thể chọn nhiều đáp án.</p>
           {payload.options.map((opt) => {
             const currentKeys =
-              response?.type === 'MULTIPLE_CHOICE' ? response.keys : [];
+              response?.type === 'MULTIPLE_CHOICE' ? response.keys ?? [] : [];
             const selected = currentKeys.includes(opt.key);
             const toggle = () => {
               const next = selected
@@ -262,7 +270,7 @@ export function InteractiveQuestionCard({
         <div className="rounded-[8px] border border-[#DADCE0] divide-y divide-[#DADCE0] overflow-hidden">
           {payload.statements.map((stmt) => {
             const currentValues =
-              response?.type === 'TRUE_FALSE_MULTI' ? response.values : {};
+              response?.type === 'TRUE_FALSE_MULTI' ? response.values ?? {} : {};
             const selectedVal = currentValues[stmt.key];
             const setStmt = (val: boolean) => {
               onChange(
@@ -363,8 +371,15 @@ export function InteractiveQuestionCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {payload.blanks.map((blank) => {
               const currentMappings =
-                response?.type === 'DRAG_AND_DROP' ? response.mappings : {};
+                response?.type === 'DRAG_AND_DROP' ? response.mappings ?? {} : {};
               const val = currentMappings[blank.key] ?? '';
+              const usedElsewhere = new Set(
+                payload.allowReuseChoice === false
+                  ? Object.entries(currentMappings)
+                      .filter(([k, v]) => k !== blank.key && Boolean(v))
+                      .map(([, v]) => v)
+                  : [],
+              );
               return (
                 <Select
                   key={blank.key}
@@ -388,7 +403,11 @@ export function InteractiveQuestionCard({
                 >
                   <option value="">— Chọn thẻ —</option>
                   {payload.choices.map((c) => (
-                    <option key={c.key} value={c.key}>
+                    <option
+                      key={c.key}
+                      value={c.key}
+                      disabled={usedElsewhere.has(c.key)}
+                    >
                       {c.key}
                     </option>
                   ))}

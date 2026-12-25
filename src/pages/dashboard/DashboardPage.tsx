@@ -71,13 +71,14 @@ export function DashboardPage() {
   const topicsQuery = useQuery({
     queryKey: ['overview', 'topics-total'],
     queryFn: () => overviewApi.getTopicTotal(),
-    enabled: canAuthor,
+    enabled: isAdmin,
   });
 
   const inboxQuery = useQuery({
-    queryKey: ['overview', 'inbox-unresolved'],
+    queryKey: ['overview', 'inbox-count', user?.id],
     queryFn: () => overviewApi.getInboxUnresolved(),
     enabled: canAuthor,
+    staleTime: 30_000,
   });
 
   const gradingQuery = useQuery({
@@ -93,36 +94,36 @@ export function DashboardPage() {
 
   // Student queries
   const studentClassesQuery = useQuery({
-    queryKey: ['overview', 'student-classes'],
+    queryKey: ['overview', 'student-classes', user?.id],
     queryFn: () => classroomsApi.searchClassrooms({ page: 0, size: 1 }),
-    enabled: !canAuthor,
+    enabled: Boolean(user && !canAuthor),
   });
 
   const studentSessionsQuery = useQuery({
-    queryKey: ['overview', 'student-sessions'],
+    queryKey: ['overview', 'student-sessions', user?.id],
     queryFn: () => examSessionsApi.searchSessions({ page: 0, size: 1 }),
-    enabled: !canAuthor,
+    enabled: Boolean(user && !canAuthor),
   });
 
   const studentSummaryQuery = useQuery({
-    queryKey: ['analytics', 'my-summary'],
+    queryKey: ['analytics', 'my-summary', user?.id],
     queryFn: () => analyticsApi.getMySummary(),
-    enabled: !canAuthor,
+    enabled: Boolean(user && !canAuthor),
   });
 
   const studentAttemptsQuery = useQuery({
-    queryKey: ['my-attempts', 'dashboard'],
+    queryKey: ['my-attempts', 'dashboard', user?.id],
     queryFn: () => attemptsApi.listMyAttempts({ page: 0, size: 6 }),
-    enabled: !canAuthor,
+    enabled: Boolean(user && !canAuthor),
   });
 
   const handleCopyNumber = async (numericId: number) => {
     try {
       await navigator.clipboard.writeText(`#${numericId}`);
+      toast.info(`Đã sao chép #${numericId}`);
     } catch {
-      // ignore
+      toast.error('Không thể sao chép vào clipboard');
     }
-    toast.info(`Đã sao chép #${numericId}`);
   };
 
   if (!canAuthor) {
@@ -248,7 +249,7 @@ export function DashboardPage() {
                   <div key={t.topicId || idx} className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-[13px]">
                       <span className="truncate font-medium text-[#202124]">
-                        {t.fullPath || t.topicName}
+                        {t.fullPath || t.topicName || 'Chưa phân chuyên đề'}
                       </span>
                       <span className="shrink-0 text-[12px] tabular-nums text-[#5F6368]">
                         {t.accuracyPercent.toFixed(1)}% ({t.correctQuestions}/

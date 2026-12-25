@@ -27,10 +27,12 @@ import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatQuestionType } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
+import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import type { ContentBlock, ContentVisibility } from '@/types/content';
 import type { CreateQuestionRequest, QuestionResponse } from '@/types/question';
@@ -43,6 +45,7 @@ export function QuestionGroupDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   const groupQuery = useQuery({
     queryKey: ['question-group', id],
@@ -81,6 +84,29 @@ export function QuestionGroupDetailPage() {
     useState<QuestionResponse | null>(null);
   const [savingChildQuestion, setSavingChildQuestion] = useState(false);
 
+  const resetAddModal = () => {
+    setAddModalOpen(false);
+    setAddMode('bank');
+    setBankKeyword('');
+    setSelectedBankIds([]);
+  };
+
+  useEffect(() => {
+    setAddModalOpen(false);
+    setAddMode('bank');
+    setBankKeyword('');
+    setSelectedBankIds([]);
+    setRemovingQuestionId(null);
+    setEditingQuestion(null);
+    setLabel('');
+    setTitle('');
+    setSubject('');
+    setGrade('');
+    setTopicId('');
+    setIntroduction([]);
+    setItems([]);
+  }, [id]);
+
   useEffect(() => {
     const g = groupQuery.data;
     if (!g) return;
@@ -115,6 +141,8 @@ export function QuestionGroupDetailPage() {
       toast.warning('Vui lòng nhập ngữ liệu nhóm');
       return;
     }
+    const group = groupQuery.data;
+    if (!group) return;
     setSavingGroup(true);
     try {
       await questionGroupsApi.updateGroup(id, {
@@ -124,6 +152,9 @@ export function QuestionGroupDetailPage() {
         subject: subject.trim() || null,
         grade: grade.trim() || null,
         topicId: topicId || null,
+        defaultPoints: group.defaultPoints ?? undefined,
+        tags: group.tags,
+        sourceMeta: group.sourceMeta ?? undefined,
         status,
         visibility,
       });
@@ -247,10 +278,22 @@ export function QuestionGroupDetailPage() {
     );
   }
 
+  if (groupQuery.isError) {
+    return (
+      <QueryErrorState
+        error={groupQuery.error}
+        onRetry={() => void groupQuery.refetch()}
+      />
+    );
+  }
+
   const group = groupQuery.data;
   if (!group) {
     return <EmptyState title="Không tìm thấy nhóm câu hỏi" />;
   }
+  const canEdit =
+    user?.role === 'ADMIN' ||
+    (user?.role === 'TEACHER' && group.ownerId === user.id);
 
   return (
     <div className="space-y-5">
@@ -366,7 +409,12 @@ export function QuestionGroupDetailPage() {
                 size="sm"
                 variant="primary"
                 icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                onClick={() => setAddModalOpen(true)}
+                onClick={() => {
+                  setAddMode('bank');
+                  setBankKeyword('');
+                  setSelectedBankIds([]);
+                  setAddModalOpen(true);
+                }}
               >
                 Thêm câu hỏi
               </Button>
@@ -389,14 +437,16 @@ export function QuestionGroupDetailPage() {
                   pointsOverride={item.pointsOverride}
                   actions={
                     <div className="flex items-center gap-1">
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                        onClick={() => setEditingQuestion(item.question)}
-                      >
-                        Sửa
-                      </Button>
+                      {canEdit && (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                          onClick={() => setEditingQuestion(item.question)}
+                        >
+                          Sửa
+                        </Button>
+                      )}
                       <Input
                         containerClassName="w-20 shrink-0"
                         type="number"
@@ -451,7 +501,7 @@ export function QuestionGroupDetailPage() {
 
       <Modal
         open={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
+        onClose={resetAddModal}
         title="Thêm câu hỏi vào nhóm"
         className="max-w-[820px]"
       >
@@ -534,7 +584,7 @@ export function QuestionGroupDetailPage() {
               <div className="flex justify-end gap-2">
                 <Button
                   variant="secondary"
-                  onClick={() => setAddModalOpen(false)}
+                  onClick={resetAddModal}
                 >
                   Hủy
                 </Button>
@@ -555,7 +605,7 @@ export function QuestionGroupDetailPage() {
                 defaultTopicId={topicId}
                 submitLabel="Tạo & gắn vào nhóm"
                 loading={addingChildren}
-                onCancel={() => setAddModalOpen(false)}
+                onCancel={resetAddModal}
                 onSubmit={handleAddInlineNew}
               />
             </div>

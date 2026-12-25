@@ -78,7 +78,7 @@ export interface MatrixAvailabilityRequest {
   visibilityScope?: MatrixVisibilityScope | null;
   excludeQuestionIds?: string[] | null;
   excludeGroupIds?: string[] | null;
-  seed?: number | null;
+  seed?: string | number | null;
 }
 
 export interface GenerateFromSavedMatrixRequest {
@@ -87,7 +87,7 @@ export interface GenerateFromSavedMatrixRequest {
   schoolYear?: string | null;
   durationMinutes?: number | null;
   totalPoints?: number | null;
-  seed?: number | null;
+  seed?: string | number | null;
   shortagePolicy?: MatrixShortagePolicy | null;
   visibilityScope?: MatrixVisibilityScope | null;
   excludeQuestionIds?: string[] | null;
@@ -109,7 +109,7 @@ export interface GenerateFromInlineMatrixRequest {
   instructions?: ContentBlock[] | null;
   closing?: ContentBlock[] | null;
   sections: MatrixSectionDefinition[];
-  seed?: number | null;
+  seed?: string | number | null;
   shortagePolicy?: MatrixShortagePolicy | null;
   visibilityScope?: MatrixVisibilityScope | null;
   excludeQuestionIds?: string[] | null;
@@ -280,7 +280,7 @@ export interface MatrixPreviewSectionResponse {
 }
 
 export interface MatrixPreviewResponse {
-  seed: number;
+  seed: string;
   feasible: boolean;
   totalQuestions: number;
   warnings: string[];
@@ -289,7 +289,7 @@ export interface MatrixPreviewResponse {
 }
 
 export interface GeneratedExamFromMatrixResponse {
-  seed: number;
+  seed: string;
   exam: ExamFullResponse;
   cellReports: MatrixCellReportResponse[];
   warnings: string[];

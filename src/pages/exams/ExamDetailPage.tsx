@@ -35,6 +35,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -176,11 +177,29 @@ export function ExamDetailPage() {
     (user?.role === 'TEACHER' && g.ownerId === user.id);
 
   useEffect(() => {
+    setInitializedTab(false);
+    setShowAllAnswers(false);
+    setMetaOpen(false);
+    setSectionModalOpen(false);
+    setEditingSection(null);
+    setAddTargetSectionId(null);
+    setEditingQuestion(null);
+    setEditingGroup(null);
+    setCommentQuestion(null);
+    setDeletingSection(null);
+    setDeletingItem(null);
+    setPracticeOpen(false);
+    setLocalSections([]);
+  }, [id]);
+
+  useEffect(() => {
+    if (!exam || initializedTab) return;
+    setTab(canEdit ? 'edit' : 'preview');
+    setInitializedTab(true);
+  }, [exam?.id, canEdit, initializedTab]);
+
+  useEffect(() => {
     if (!exam) return;
-    if (!initializedTab) {
-      setTab(canEdit ? 'edit' : 'preview');
-      setInitializedTab(true);
-    }
     setLocalSections(exam.sections);
     setMetaForm({
       title: exam.title,
@@ -199,7 +218,7 @@ export function ExamDetailPage() {
     });
     setInstructions(exam.instructions ?? []);
     setClosing(exam.closing ?? []);
-  }, [exam, canEdit, initializedTab]);
+  }, [exam?.id, exam?.updatedAt]);
 
   const pickerQuestionsQuery = useQuery({
     queryKey: ['questions', 'exam-picker', pickerKeyword],
@@ -274,6 +293,8 @@ export function ExamDetailPage() {
         totalPoints:
           metaForm.totalPoints !== '' ? Number(metaForm.totalPoints) : null,
         visibility: metaForm.visibility,
+        sourceFileId: exam?.sourceFileId ?? undefined,
+        sourcePages: exam?.sourcePages ?? undefined,
         instructions: cleanInstructions.length > 0 ? cleanInstructions : null,
         closing: cleanClosing.length > 0 ? cleanClosing : null,
       });
@@ -311,7 +332,10 @@ export function ExamDetailPage() {
         introduction: cleanIntro.length > 0 ? cleanIntro : null,
       };
       if (editingSection) {
-        await examsApi.updateSection(id, editingSection.id, payload);
+        await examsApi.updateSection(id, editingSection.id, {
+          ...payload,
+          sourceMeta: editingSection.sourceMeta ?? undefined,
+        });
         toast.success('Đã cập nhật phần thi');
       } else {
         await examsApi.addSection(id, payload);
@@ -329,6 +353,7 @@ export function ExamDetailPage() {
   const handleMoveSection = async (index: number, dir: -1 | 1) => {
     const target = index + dir;
     if (target < 0 || target >= localSections.length) return;
+    const prevSections = localSections;
     const next = [...localSections];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
@@ -341,6 +366,7 @@ export function ExamDetailPage() {
       toast.success('Đã đổi thứ tự phần thi');
       await refreshExam();
     } catch (err) {
+      setLocalSections(prevSections);
       toast.error(toAppApiError(err).message);
     }
   };
@@ -620,6 +646,15 @@ export function ExamDetailPage() {
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-48 w-full" />
       </div>
+    );
+  }
+
+  if (examQuery.isError) {
+    return (
+      <QueryErrorState
+        error={examQuery.error}
+        onRetry={() => void examQuery.refetch()}
+      />
     );
   }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +23,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   formatCorrectAnswerText,
@@ -53,7 +54,7 @@ function AnswerGradeForm({
 }: AnswerGradeFormProps) {
   const navigate = useNavigate();
   const rubricItems =
-    answer.questionPayload.type === 'ESSAY'
+    answer.questionPayload?.type === 'ESSAY'
       ? answer.questionPayload.rubric ?? []
       : [];
 
@@ -88,14 +89,17 @@ function AnswerGradeForm({
     idx: number,
     patch: Partial<{ awardedPoints: string; comment: string }>,
   ) => {
-    setRubricScores((prev) => {
-      const next = prev.map((r) =>
-        r.rubricIndex === idx ? { ...r, ...patch } : r,
-      );
-      const sum = next.reduce((acc, r) => acc + (Number(r.awardedPoints) || 0), 0);
+    const next = rubricScores.map((r) =>
+      r.rubricIndex === idx ? { ...r, ...patch } : r,
+    );
+    setRubricScores(next);
+    if (patch.awardedPoints !== undefined) {
+      const sum = next.reduce((acc, r) => {
+        const n = Number(r.awardedPoints);
+        return acc + (r.awardedPoints.trim() !== '' && Number.isFinite(n) ? n : 0);
+      }, 0);
       setScore(String(Number(sum.toFixed(2))));
-      return next;
-    });
+    }
   };
 
   const handleOpenAttachment = async (fileId: string) => {
@@ -108,8 +112,58 @@ function AnswerGradeForm({
   };
 
   const handleSave = async () => {
+    if (rubricItems.length > 0) {
+      let sum = 0;
+      for (let i = 0; i < rubricItems.length; i++) {
+        const r = rubricScores[i];
+        const raw = r?.awardedPoints ?? '';
+        if (raw.trim() === '') {
+          toast.warning(`Vui lòng nhập điểm cho tiêu chí #${i + 1}`);
+          return;
+        }
+        const n = Number(raw);
+        const maxCrit = rubricItems[i].points ?? answer.maxPoints;
+        if (!Number.isFinite(n) || n < 0 || n > maxCrit) {
+          toast.warning(`Điểm tiêu chí #${i + 1} phải trong khoảng 0 đến ${maxCrit}`);
+          return;
+        }
+        sum += n;
+      }
+      const computedScore = Number(sum.toFixed(2));
+      if (computedScore > answer.maxPoints) {
+        toast.warning(`Tổng điểm rubric (${computedScore}) vượt quá ${answer.maxPoints}`);
+        return;
+      }
+      setSaving(true);
+      try {
+        const cleanFeedback = sanitizeContentBlocks(feedback);
+        await gradingApi.gradeAnswer(attemptId, answer.answerId, {
+          score: computedScore,
+          reason: reason.trim() || null,
+          teacherFeedback: cleanFeedback.length > 0 ? cleanFeedback : null,
+          rubricScores: rubricScores.map((r) => ({
+            rubricIndex: r.rubricIndex,
+            awardedPoints: Number(r.awardedPoints),
+            comment: r.comment.trim() || null,
+          })),
+        });
+        setReason('');
+        toast.success(`Đã lưu điểm câu ${answer.questionOrder}`);
+        onSaved();
+      } catch (err) {
+        toast.error(toAppApiError(err).message);
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    if (score.trim() === '') {
+      toast.warning('Vui lòng nhập điểm');
+      return;
+    }
     const scoreNum = Number(score);
-    if (Number.isNaN(scoreNum) || scoreNum < 0 || scoreNum > answer.maxPoints) {
+    if (!Number.isFinite(scoreNum) || scoreNum < 0 || scoreNum > answer.maxPoints) {
       toast.warning(`Điểm phải nằm trong khoảng 0 đến ${answer.maxPoints}`);
       return;
     }
@@ -281,12 +335,17 @@ function AnswerGradeForm({
 
           <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-3">
             <Input
-              label={`Điểm (0–${answer.maxPoints})`}
+              label={
+                rubricItems.length > 0
+                  ? `Tổng điểm (theo rubric, tối đa ${answer.maxPoints})`
+                  : `Điểm (0–${answer.maxPoints})`
+              }
               type="number"
               min="0"
               max={answer.maxPoints}
               step="0.05"
               value={score}
+              readOnly={rubricItems.length > 0}
               onChange={(e) => setScore(e.target.value)}
             />
             <Input
@@ -330,6 +389,12 @@ export function GradingAttemptPage() {
   const [regrading, setRegrading] = useState(false);
   const [adjOpen, setAdjOpen] = useState(false);
 
+  useEffect(() => {
+    setOnlyPending(false);
+    setRegradeOpen(false);
+    setAdjOpen(false);
+  }, [attemptId]);
+
   const detailQuery = useQuery({
     queryKey: ['grading-attempt', attemptId],
     queryFn: () => gradingApi.getAttemptForGrading(attemptId),
@@ -343,11 +408,20 @@ export function GradingAttemptPage() {
   });
 
   const refresh = () => {
-    void Promise.all([
+    const tasks = [
       queryClient.invalidateQueries({ queryKey: ['grading-attempt', attemptId] }),
       queryClient.invalidateQueries({ queryKey: ['grading-queue'] }),
       queryClient.invalidateQueries({ queryKey: ['grading-adjustments', attemptId] }),
-    ]);
+      queryClient.invalidateQueries({ queryKey: ['overview', 'grading-count'] }),
+      queryClient.invalidateQueries({ queryKey: ['question-grading'] }),
+    ];
+    const sid = detailQuery.data?.examSessionId;
+    if (sid) {
+      tasks.push(
+        queryClient.invalidateQueries({ queryKey: ['exam-session', sid] }),
+      );
+    }
+    void Promise.all(tasks);
   };
 
   const handleRegrade = async () => {
@@ -370,6 +444,15 @@ export function GradingAttemptPage() {
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-64 w-full" />
       </div>
+    );
+  }
+
+  if (detailQuery.isError) {
+    return (
+      <QueryErrorState
+        error={detailQuery.error}
+        onRetry={() => void detailQuery.refetch()}
+      />
     );
   }
 
@@ -471,7 +554,7 @@ export function GradingAttemptPage() {
         ) : (
           visibleAnswers.map((ans) => (
             <AnswerGradeForm
-              key={`${ans.answerId}-${ans.finalScore ?? 'x'}`}
+              key={`${ans.answerId}-${ans.gradingStatus}-${ans.finalScore ?? 'x'}-${JSON.stringify(ans.rubricScores ?? null)}-${JSON.stringify(ans.teacherFeedback ?? null)}`}
               attemptId={attemptId}
               examSessionId={detail.examSessionId}
               answer={ans}

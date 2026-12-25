@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -97,6 +97,15 @@ export function LessonDetailPage() {
   );
   const [busyDelete, setBusyDelete] = useState(false);
   const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
+  const [reorderingItem, setReorderingItem] = useState(false);
+
+  useEffect(() => {
+    setItemModalOpen(false);
+    setEditingItem(null);
+    setDeletingItem(null);
+    setPracticeItem(null);
+    setItemFileId('');
+  }, [lessonId]);
 
   const lessonQuery = useQuery({
     queryKey: ['lesson', lessonId],
@@ -281,17 +290,20 @@ export function LessonDetailPage() {
   };
 
   const handleReorderItem = async (index: number, dir: -1 | 1) => {
-    if (!lesson) return;
+    if (!lesson || reorderingItem) return;
     const target = index + dir;
     if (target < 0 || target >= lesson.items.length) return;
     const orderedIds = lesson.items.map((i) => i.id);
     const [moved] = orderedIds.splice(index, 1);
     orderedIds.splice(target, 0, moved);
+    setReorderingItem(true);
     try {
       await lessonsApi.reorderLessonItems(lessonId, orderedIds);
       await refreshLesson();
     } catch (err) {
       toast.error(toAppApiError(err).message);
+    } finally {
+      setReorderingItem(false);
     }
   };
 
@@ -388,7 +400,7 @@ export function LessonDetailPage() {
             <Badge tone={lesson.status === 'PUBLISHED' ? 'success' : 'blue'}>
               {formatStatusLabel(lesson.status)}
             </Badge>
-            {lesson.estimatedMinutes && (
+            {(lesson.estimatedMinutes ?? 0) > 0 && (
               <Badge tone="neutral">~{lesson.estimatedMinutes} phút</Badge>
             )}
           </div>
@@ -476,7 +488,7 @@ export function LessonDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={idx === 0}
+                          disabled={idx === 0 || reorderingItem}
                           onClick={() => handleReorderItem(idx, -1)}
                           icon={<ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -484,7 +496,7 @@ export function LessonDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={idx === lesson.items.length - 1}
+                          disabled={idx === lesson.items.length - 1 || reorderingItem}
                           onClick={() => handleReorderItem(idx, 1)}
                           icon={<ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -641,7 +653,10 @@ export function LessonDetailPage() {
             <Select
               label="Loại nội dung"
               value={itemType}
-              onChange={(e) => setItemType(e.target.value as LessonItemType)}
+              onChange={(e) => {
+                setItemType(e.target.value as LessonItemType);
+                setItemFileId('');
+              }}
             >
               <option value="RICH_CONTENT">Bài giảng (Rich Content)</option>
               <option value="VIDEO">Video bài giảng</option>

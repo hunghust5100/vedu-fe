@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -31,6 +31,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -149,6 +150,7 @@ export function ClassroomDetailPage() {
   const [addingMember, setAddingMember] = useState(false);
   const [removingMember, setRemovingMember] =
     useState<ClassroomMemberResponse | null>(null);
+  const [reorderingCourse, setReorderingCourse] = useState(false);
 
   const classroomQuery = useQuery({
     queryKey: ['classroom', id],
@@ -164,12 +166,39 @@ export function ClassroomDetailPage() {
         classroom.myRole === 'CO_TEACHER'),
   );
   const isOwnerOrAdmin = Boolean(
-    classroom && (user?.role === 'ADMIN' || classroom.myRole === 'OWNER'),
+    classroom &&
+      (user?.role === 'ADMIN' ||
+        classroom.myRole === 'OWNER' ||
+        classroom.ownerId === user?.id),
   );
   const canLeave = Boolean(
     classroom &&
       (classroom.myRole === 'STUDENT' || classroom.myRole === 'CO_TEACHER'),
   );
+
+  useEffect(() => {
+    setTab('courses');
+    setEditOpen(false);
+    setDeleteClassOpen(false);
+    setLeaveClassOpen(false);
+    setCourseModalOpen(false);
+    setCloneSource(null);
+    setDeletingCourse(null);
+    setMemberKeyword('');
+    setMemberRoleFilter('');
+    setMemberStatusFilter('');
+    setMemberPage(0);
+    setAddMemberOpen(false);
+    setMemberIdentifier('');
+    setMemberNewRole('STUDENT');
+    setRemovingMember(null);
+  }, [id]);
+
+  useEffect(() => {
+    if (classroom && !canManage && tab === 'gradebook') {
+      setTab('courses');
+    }
+  }, [classroom, canManage, tab]);
 
   const coursesQuery = useQuery({
     queryKey: ['classroom', id, 'courses'],
@@ -351,6 +380,7 @@ export function ClassroomDetailPage() {
   };
 
   const handleReorderCourse = async (index: number, dir: -1 | 1) => {
+    if (reorderingCourse) return;
     const list = coursesQuery.data;
     if (!list) return;
     const target = index + dir;
@@ -358,11 +388,14 @@ export function ClassroomDetailPage() {
     const orderedIds = list.map((c) => c.id);
     const [moved] = orderedIds.splice(index, 1);
     orderedIds.splice(target, 0, moved);
+    setReorderingCourse(true);
     try {
       await coursesApi.reorderCourses(id, orderedIds);
       await queryClient.invalidateQueries({ queryKey: ['classroom', id, 'courses'] });
     } catch (err) {
       toast.error(toAppApiError(err).message);
+    } finally {
+      setReorderingCourse(false);
     }
   };
 
@@ -473,6 +506,15 @@ export function ClassroomDetailPage() {
     );
   }
 
+  if (classroomQuery.isError) {
+    return (
+      <QueryErrorState
+        error={classroomQuery.error}
+        onRetry={() => void classroomQuery.refetch()}
+      />
+    );
+  }
+
   if (!classroom) {
     return <EmptyState title="Không tìm thấy lớp học" />;
   }
@@ -530,17 +572,19 @@ export function ClassroomDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {canManage && (
             <>
-              <Select
-                containerClassName="w-36"
-                value={classroom.status}
-                onChange={(e) =>
-                  handleStatusChange(e.target.value as ClassroomStatus)
-                }
-                className="h-9 text-[13px]"
-              >
-                <option value="ACTIVE">Hoạt động</option>
-                <option value="ARCHIVED">Lưu trữ</option>
-              </Select>
+              {isOwnerOrAdmin && (
+                <Select
+                  containerClassName="w-36"
+                  value={classroom.status}
+                  onChange={(e) =>
+                    handleStatusChange(e.target.value as ClassroomStatus)
+                  }
+                  className="h-9 text-[13px]"
+                >
+                  <option value="ACTIVE">Hoạt động</option>
+                  <option value="ARCHIVED">Lưu trữ</option>
+                </Select>
+              )}
               <Button
                 variant="secondary"
                 icon={<Pencil className="h-4 w-4" strokeWidth={1.75} />}
@@ -689,6 +733,13 @@ export function ClassroomDetailPage() {
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
             </div>
+          ) : coursesQuery.isError ? (
+            <Card className="p-4">
+              <QueryErrorState
+                error={coursesQuery.error}
+                onRetry={() => void coursesQuery.refetch()}
+              />
+            </Card>
           ) : courses.length === 0 ? (
             <Card className="p-6">
               <EmptyState
@@ -747,7 +798,7 @@ export function ClassroomDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={idx === 0}
+                          disabled={idx === 0 || reorderingCourse}
                           onClick={() => handleReorderCourse(idx, -1)}
                           icon={<ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -755,7 +806,7 @@ export function ClassroomDetailPage() {
                           size="sm"
                           variant="ghost"
                           className="px-2"
-                          disabled={idx === courses.length - 1}
+                          disabled={idx === courses.length - 1 || reorderingCourse}
                           onClick={() => handleReorderCourse(idx, 1)}
                           icon={<ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
                         />
@@ -832,6 +883,11 @@ export function ClassroomDetailPage() {
               <div className="p-4 space-y-2">
                 <Skeleton className="h-10 w-full" />
               </div>
+            ) : sessionsQuery.isError ? (
+              <QueryErrorState
+                error={sessionsQuery.error}
+                onRetry={() => void sessionsQuery.refetch()}
+              />
             ) : !sessionsQuery.data || sessionsQuery.data.items.length === 0 ? (
               <EmptyState
                 title="Lớp học chưa có kỳ thi nào"
@@ -878,7 +934,10 @@ export function ClassroomDetailPage() {
                         <Button
                           size="sm"
                           variant="soft"
-                          onClick={() => navigate(`/exam-sessions/${s.id}`)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/exam-sessions/${s.id}`);
+                          }}
                         >
                           {canManage ? 'Quản lý' : 'Vào thi'}
                         </Button>
@@ -896,6 +955,11 @@ export function ClassroomDetailPage() {
         <Card className="overflow-hidden">
           {gradebookQuery.isLoading ? (
             <Skeleton className="h-48 w-full" />
+          ) : gradebookQuery.isError ? (
+            <QueryErrorState
+              error={gradebookQuery.error}
+              onRetry={() => void gradebookQuery.refetch()}
+            />
           ) : !gradebookQuery.data || gradebookQuery.data.students.length === 0 ? (
             <EmptyState
               title="Chưa có dữ liệu sổ điểm cho lớp này"
@@ -1020,6 +1084,11 @@ export function ClassroomDetailPage() {
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
               </div>
+            ) : membersQuery.isError ? (
+              <QueryErrorState
+                error={membersQuery.error}
+                onRetry={() => void membersQuery.refetch()}
+              />
             ) : !membersQuery.data || membersQuery.data.items.length === 0 ? (
               <EmptyState title="Không tìm thấy thành viên" />
             ) : (
@@ -1061,9 +1130,10 @@ export function ClassroomDetailPage() {
                           {m.email}
                         </TableCell>
                         <TableCell>
-                          {canManage &&
+                          {isOwnerOrAdmin &&
                           m.status === 'ACTIVE' &&
-                          m.memberRole !== 'OWNER' ? (
+                          m.memberRole !== 'OWNER' &&
+                          m.userId !== user?.id ? (
                             <Select
                               containerClassName="w-28"
                               value={m.memberRole}
@@ -1127,7 +1197,9 @@ export function ClassroomDetailPage() {
                                 </>
                               )}
                               {m.status === 'ACTIVE' &&
-                                m.memberRole !== 'OWNER' && (
+                                m.memberRole !== 'OWNER' &&
+                                m.userId !== user?.id &&
+                                (isOwnerOrAdmin || m.memberRole !== 'CO_TEACHER') && (
                                   <Button
                                     size="sm"
                                     variant="ghost"
@@ -1370,7 +1442,7 @@ export function ClassroomDetailPage() {
             }
           >
             <option value="STUDENT">Học sinh</option>
-            <option value="CO_TEACHER">Đồng giáo viên</option>
+            {isOwnerOrAdmin && <option value="CO_TEACHER">Đồng giáo viên</option>}
           </Select>
           <div className="flex justify-end gap-2 border-t border-[#DADCE0] pt-3">
             <Button

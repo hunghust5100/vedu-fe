@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheck, Lock, Plus } from 'lucide-react';
 import { classroomsApi } from '@/api/classrooms.api';
+import { coursesApi } from '@/api/courses.api';
 import { examsApi } from '@/api/exams.api';
 import { examSessionsApi } from '@/api/examSessions.api';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
@@ -12,6 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -87,6 +89,8 @@ export function ExamSessionsPage() {
     description: '',
     scopeType: 'PUBLIC' as ExamSessionScopeType,
     classroomId: '',
+    courseId: '',
+    lessonId: '',
     openAt: '',
     closeAt: '',
     durationMinutes: '60',
@@ -151,10 +155,49 @@ export function ExamSessionsPage() {
     enabled: createOpen && form.scopeType !== 'PUBLIC' && form.scopeType !== 'ASSIGNED_USERS',
   });
 
+  const coursesQuery = useQuery({
+    queryKey: ['classroom-courses', 'session-picker', form.classroomId],
+    queryFn: () => coursesApi.listCoursesByClassroom(form.classroomId),
+    enabled:
+      createOpen &&
+      (form.scopeType === 'COURSE' || form.scopeType === 'LESSON') &&
+      Boolean(form.classroomId),
+  });
+
+  const courseDetailQuery = useQuery({
+    queryKey: ['course-detail', 'session-picker', form.courseId],
+    queryFn: () => coursesApi.getCourse(form.courseId),
+    enabled: createOpen && form.scopeType === 'LESSON' && Boolean(form.courseId),
+  });
+
+  const lessonOptions = (courseDetailQuery.data?.chapters ?? []).flatMap((ch) =>
+    (ch.lessons ?? []).map((lesson) => ({
+      id: lesson.id,
+      label: `${ch.title} · ${lesson.title}`,
+    })),
+  );
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.examId || !form.title.trim()) {
       toast.warning('Vui lòng chọn đề thi và nhập tên kỳ thi');
+      return;
+    }
+    if (
+      (form.scopeType === 'CLASSROOM' ||
+        form.scopeType === 'COURSE' ||
+        form.scopeType === 'LESSON') &&
+      !form.classroomId
+    ) {
+      toast.warning('Vui lòng chọn lớp học');
+      return;
+    }
+    if ((form.scopeType === 'COURSE' || form.scopeType === 'LESSON') && !form.courseId) {
+      toast.warning('Vui lòng chọn khóa học');
+      return;
+    }
+    if (form.scopeType === 'LESSON' && !form.lessonId) {
+      toast.warning('Vui lòng chọn bài học');
       return;
     }
     setCreating(true);
@@ -168,6 +211,11 @@ export function ExamSessionsPage() {
           form.scopeType !== 'PUBLIC' && form.scopeType !== 'ASSIGNED_USERS'
             ? form.classroomId || null
             : null,
+        courseId:
+          form.scopeType === 'COURSE' || form.scopeType === 'LESSON'
+            ? form.courseId || null
+            : null,
+        lessonId: form.scopeType === 'LESSON' ? form.lessonId || null : null,
         openAt: form.openAt ? new Date(form.openAt).toISOString() : null,
         closeAt: form.closeAt ? new Date(form.closeAt).toISOString() : null,
         durationMinutes: Math.max(1, Number(form.durationMinutes) || 60),
@@ -264,6 +312,11 @@ export function ExamSessionsPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
+        ) : sessionsQuery.isError ? (
+          <QueryErrorState
+            error={sessionsQuery.error}
+            onRetry={() => void sessionsQuery.refetch()}
+          />
         ) : !sessionsQuery.data || sessionsQuery.data.items.length === 0 ? (
           <EmptyState
             title="Chưa có kỳ thi nào"
@@ -331,7 +384,10 @@ export function ExamSessionsPage() {
                       <Button
                         size="sm"
                         variant="soft"
-                        onClick={() => navigate(`/exam-sessions/${s.id}`)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/exam-sessions/${s.id}`);
+                        }}
                       >
                         {canCreate ? 'Quản lý' : 'Vào thi'}
                       </Button>
@@ -393,6 +449,8 @@ export function ExamSessionsPage() {
                 setForm({
                   ...form,
                   scopeType: e.target.value as ExamSessionScopeType,
+                  courseId: '',
+                  lessonId: '',
                 })
               }
             >
@@ -406,9 +464,15 @@ export function ExamSessionsPage() {
               form.scopeType !== 'ASSIGNED_USERS' && (
                 <Select
                   label="Lớp học"
+                  required
                   value={form.classroomId}
                   onChange={(e) =>
-                    setForm({ ...form, classroomId: e.target.value })
+                    setForm({
+                      ...form,
+                      classroomId: e.target.value,
+                      courseId: '',
+                      lessonId: '',
+                    })
                   }
                 >
                   <option value="">Chọn lớp học...</option>
@@ -419,6 +483,44 @@ export function ExamSessionsPage() {
                   ))}
                 </Select>
               )}
+            {(form.scopeType === 'COURSE' || form.scopeType === 'LESSON') && (
+              <Select
+                label="Khóa học"
+                required
+                disabled={!form.classroomId}
+                value={form.courseId}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    courseId: e.target.value,
+                    lessonId: '',
+                  })
+                }
+              >
+                <option value="">Chọn khóa học...</option>
+                {(coursesQuery.data ?? []).map((course) => (
+                  <option key={course.id} value={course.id}>
+                    #{course.numericId} · {course.title}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {form.scopeType === 'LESSON' && (
+              <Select
+                label="Bài học"
+                required
+                disabled={!form.courseId}
+                value={form.lessonId}
+                onChange={(e) => setForm({ ...form, lessonId: e.target.value })}
+              >
+                <option value="">Chọn bài học...</option>
+                {lessonOptions.map((lesson) => (
+                  <option key={lesson.id} value={lesson.id}>
+                    {lesson.label}
+                  </option>
+                ))}
+              </Select>
+            )}
             <Input
               label="Thời gian mở đề"
               type="datetime-local"

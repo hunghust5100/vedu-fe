@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
 import { UserAvatar } from '@/components/ui/UserAvatar';
@@ -82,6 +83,21 @@ export function QuestionCommentsPanel({
     useState<QuestionCommentResponse | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  useEffect(() => {
+    setFilter('all');
+    setPage(0);
+    setNewContent('');
+    setNewAttachments([]);
+    setReplyingToId(null);
+    setReplyContent('');
+    setReplyAttachments([]);
+    setEditingId(null);
+    setEditContent('');
+    setEditAttachments([]);
+    setExpandedReplies({});
+    setDeletingComment(null);
+  }, [questionId]);
+
   const commentsQuery = useQuery({
     queryKey: ['comments', questionId, filter, page],
     queryFn: () =>
@@ -112,7 +128,7 @@ export function QuestionCommentsPanel({
   const handleUploadImage = async (
     file: File,
     currentList: ImageBlock[],
-    setList: (next: ImageBlock[]) => void,
+    setList: React.Dispatch<React.SetStateAction<ImageBlock[]>>,
     setBusy: (busy: boolean) => void,
   ) => {
     if (currentList.length >= 5) {
@@ -127,15 +143,19 @@ export function QuestionCommentsPanel({
         'PRIVATE',
       );
       const presigned = await filesApi.getPresignedDownload(uploaded.id, true);
-      setList([
-        ...currentList,
-        {
-          type: 'image',
-          fileId: uploaded.id,
-          resolvedUrl: presigned.downloadUrl,
-          alt: uploaded.originalFilename,
-        },
-      ]);
+      setList((prev) =>
+        prev.length >= 5
+          ? prev
+          : [
+              ...prev,
+              {
+                type: 'image',
+                fileId: uploaded.id,
+                resolvedUrl: presigned.downloadUrl,
+                alt: uploaded.originalFilename,
+              },
+            ],
+      );
       toast.success('Đã đính kèm ảnh');
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -256,6 +276,14 @@ export function QuestionCommentsPanel({
         }));
       }
       setDeletingComment(null);
+      if (
+        !deletingComment.parentId &&
+        page > 0 &&
+        commentsQuery.data &&
+        commentsQuery.data.items.length === 1
+      ) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa bình luận');
       await invalidateAll();
     } catch (err) {
@@ -286,6 +314,13 @@ export function QuestionCommentsPanel({
         await commentsApi.toggleResolve(questionId, comment.id, nextValue);
       } else {
         await commentsApi.toggleOfficial(questionId, comment.id, nextValue);
+      }
+      if (kind === 'official' && comment.parentId && expandedReplies[comment.parentId]) {
+        const res = await commentsApi.listReplies(questionId, comment.parentId);
+        setExpandedReplies((prev) => ({
+          ...prev,
+          [comment.parentId!]: res.items,
+        }));
       }
       toast.success('Đã cập nhật trạng thái');
       await invalidateAll();
@@ -695,11 +730,27 @@ export function QuestionCommentsPanel({
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-20 w-full" />
         </div>
-      ) : !commentsQuery.data || commentsQuery.data.items.length === 0 ? (
-        <EmptyState
-          title="Chưa có thắc mắc"
-          icon={<MessageSquare className="h-7 w-7" strokeWidth={1.5} />}
+      ) : commentsQuery.isError ? (
+        <QueryErrorState
+          error={commentsQuery.error}
+          onRetry={() => void commentsQuery.refetch()}
+          compact
         />
+      ) : !commentsQuery.data || commentsQuery.data.items.length === 0 ? (
+        <>
+          <EmptyState
+            title="Chưa có thắc mắc"
+            icon={<MessageSquare className="h-7 w-7" strokeWidth={1.5} />}
+          />
+          {commentsQuery.data && page > 0 && commentsQuery.data.totalElements > 0 && (
+            <Pagination
+              page={commentsQuery.data.page}
+              totalPages={commentsQuery.data.totalPages}
+              totalElements={commentsQuery.data.totalElements}
+              onPageChange={setPage}
+            />
+          )}
+        </>
       ) : (
         <div className="space-y-3">
           {commentsQuery.data.items.map((item) => renderCommentNode(item, false))}

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
 import { formatStudentResponseText } from '@/lib/attemptFormat';
@@ -38,6 +39,10 @@ function EntryRow({
       .join('\n') ?? '',
   );
   const [saving, setSaving] = useState(false);
+  const hasRubric = Boolean(entry.rubricScores && entry.rubricScores.length > 0);
+  const nonTextFeedbackBlocks = (entry.teacherFeedback ?? []).filter(
+    (b) => b.type !== 'text',
+  );
 
   const handleOpenAttachment = async (fileId: string) => {
     try {
@@ -49,19 +54,31 @@ function EntryRow({
   };
 
   const handleSave = async () => {
+    if (hasRubric) {
+      toast.info('Câu này đã chấm theo rubric. Vui lòng mở toàn bộ bài để chỉnh điểm.');
+      return;
+    }
+    if (score.trim() === '') {
+      toast.warning('Vui lòng nhập điểm');
+      return;
+    }
     const scoreNum = Number(score);
-    if (Number.isNaN(scoreNum) || scoreNum < 0 || scoreNum > entry.maxPoints) {
+    if (!Number.isFinite(scoreNum) || scoreNum < 0 || scoreNum > entry.maxPoints) {
       toast.warning(`Điểm phải trong khoảng 0–${entry.maxPoints}`);
       return;
     }
     setSaving(true);
     try {
+      const nextFeedback = [
+        ...(feedbackText.trim()
+          ? [{ type: 'text' as const, text: feedbackText.trim() }]
+          : []),
+        ...nonTextFeedbackBlocks,
+      ];
       await gradingApi.gradeAnswer(entry.attemptId, entry.answerId, {
         score: scoreNum,
         reason: reason.trim() || null,
-        teacherFeedback: feedbackText.trim()
-          ? [{ type: 'text', text: feedbackText.trim() }]
-          : null,
+        teacherFeedback: nextFeedback.length > 0 ? nextFeedback : null,
       });
       setReason('');
       toast.success(`Đã chấm ${entry.studentDisplayLabel}`);
@@ -122,6 +139,11 @@ function EntryRow({
         </div>
 
         <div className="space-y-2.5">
+          {hasRubric && (
+            <div className="rounded-[6px] border border-[#FDE293] bg-[#FEF7E0] px-2.5 py-1.5 text-[12px] text-[#B06000]">
+              Câu này đang chấm theo rubric — bấm &ldquo;Mở toàn bộ bài&rdquo; để sửa điểm.
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-2.5">
             <Input
               label={`Điểm (0–${entry.maxPoints})`}
@@ -130,18 +152,25 @@ function EntryRow({
               max={entry.maxPoints}
               step="0.05"
               value={score}
+              disabled={hasRubric}
               onChange={(e) => setScore(e.target.value)}
             />
             <Input
               label="Lý do / ghi chú"
               value={reason}
+              disabled={hasRubric}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
           <Textarea
-            label="Nhận xét cho học sinh"
+            label={
+              nonTextFeedbackBlocks.length > 0
+                ? `Nhận xét văn bản (giữ nguyên ${nonTextFeedbackBlocks.length} khối nội dung đính kèm)`
+                : 'Nhận xét cho học sinh'
+            }
             rows={2}
             value={feedbackText}
+            disabled={hasRubric}
             onChange={(e) => setFeedbackText(e.target.value)}
           />
           <div className="flex justify-end">
@@ -149,6 +178,7 @@ function EntryRow({
               size="sm"
               variant="primary"
               loading={saving}
+              disabled={hasRubric}
               icon={<Save className="h-3.5 w-3.5" strokeWidth={1.75} />}
               onClick={() => void handleSave()}
             >
@@ -204,6 +234,13 @@ export function QuestionFirstGradingPage() {
 
       {query.isLoading ? (
         <Skeleton className="h-48 w-full" />
+      ) : query.isError ? (
+        <Card className="p-4">
+          <QueryErrorState
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          />
+        </Card>
       ) : !query.data || query.data.length === 0 ? (
         <Card className="p-6">
           <EmptyState title="Chưa có bài trả lời nào cho câu hỏi này" />
@@ -212,13 +249,17 @@ export function QuestionFirstGradingPage() {
         <div className="space-y-3">
           {query.data.map((entry) => (
             <EntryRow
-              key={`${entry.answerId}-${entry.finalScore ?? 'x'}`}
+              key={`${entry.answerId}-${entry.gradingStatus}-${entry.finalScore ?? 'x'}-${JSON.stringify(entry.teacherFeedback ?? null)}`}
               entry={entry}
               onSaved={() => {
                 void queryClient.invalidateQueries({
                   queryKey: ['question-grading', sessionId, questionId],
                 });
                 void queryClient.invalidateQueries({ queryKey: ['grading-queue'] });
+                void queryClient.invalidateQueries({ queryKey: ['overview', 'grading-count'] });
+                void queryClient.invalidateQueries({ queryKey: ['grading-attempt', entry.attemptId] });
+                void queryClient.invalidateQueries({ queryKey: ['grading-adjustments', entry.attemptId] });
+                void queryClient.invalidateQueries({ queryKey: ['exam-session', sessionId] });
               }}
             />
           ))}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { attemptsApi } from '@/api/attempts.api';
@@ -49,18 +49,21 @@ export function StartPracticeModal({
   const [tfMode, setTfMode] = useState<TrueFalseMultiGradingMode>('MOET_2025');
   const [mcMode, setMcMode] = useState<MultipleChoiceGradingMode>('EXACT_MATCH');
   const [starting, setStarting] = useState(false);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    setDurationMinutes(
-      defaultConfig?.durationMinutes ? String(defaultConfig.durationMinutes) : '',
-    );
-    setInstantFeedback(defaultConfig?.instantFeedback ?? true);
-    setShuffleQuestions(defaultConfig?.shuffleQuestions ?? false);
-    setShuffleOptions(defaultConfig?.shuffleOptions ?? false);
-    setSelectedSectionIds([]);
-    setTfMode('MOET_2025');
-    setMcMode('EXACT_MATCH');
+    if (open && !wasOpenRef.current) {
+      setDurationMinutes(
+        defaultConfig?.durationMinutes ? String(defaultConfig.durationMinutes) : '',
+      );
+      setInstantFeedback(defaultConfig?.instantFeedback ?? true);
+      setShuffleQuestions(defaultConfig?.shuffleQuestions ?? false);
+      setShuffleOptions(defaultConfig?.shuffleOptions ?? false);
+      setSelectedSectionIds([]);
+      setTfMode('MOET_2025');
+      setMcMode('EXACT_MATCH');
+    }
+    wasOpenRef.current = open;
   }, [open, defaultConfig]);
 
   const toggleSection = (secId: string) => {

@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -114,25 +115,34 @@ export function ExamsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   // Sync URL query params (from Header search or Dashboard quick actions)
+  const urlKeyword = searchParams.get('keyword');
+  const urlNumericId = searchParams.get('numericId');
+  const urlUploadPdf = searchParams.get('uploadPdf') === '1';
+  const urlCreate = searchParams.get('create') === '1';
+
   useEffect(() => {
-    const kw = searchParams.get('keyword') ?? '';
-    const num = searchParams.get('numericId') ?? '';
-    const openPdf = searchParams.get('uploadPdf') === '1';
-    const openCreate = searchParams.get('create') === '1';
+    if (urlKeyword !== null) {
+      setKeyword(urlKeyword);
+      setPage(0);
+    }
+    if (urlNumericId !== null) {
+      setNumericIdText(urlNumericId);
+      setPage(0);
+    }
+  }, [urlKeyword, urlNumericId]);
 
-    setKeyword(kw);
-    setNumericIdText(num);
-    setPage(0);
-
-    if (canAuthor && (openPdf || openCreate)) {
-      setCreateTab(openPdf ? 'pdf' : 'manual');
+  useEffect(() => {
+    if (canAuthor && (urlUploadPdf || urlCreate)) {
+      setCreateTab(urlUploadPdf ? 'pdf' : 'manual');
+      setPdfFile(null);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
       setCreateOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete('uploadPdf');
       next.delete('create');
       setSearchParams(next, { replace: true });
     }
-  }, [canAuthor, searchParams, setSearchParams]);
+  }, [canAuthor, urlUploadPdf, urlCreate, searchParams, setSearchParams]);
 
   const parsedNumericId =
     numericIdText.trim() && !Number.isNaN(Number(numericIdText.trim()))
@@ -221,6 +231,19 @@ export function ExamsPage() {
   const openModal = (initialTab: 'manual' | 'pdf') => {
     setCreateTab(initialTab);
     setPdfFile(null);
+    if (pdfInputRef.current) pdfInputRef.current.value = '';
+    setCreateForm({
+      title: '',
+      subject: '',
+      grade: '',
+      examType: '',
+      examCode: '',
+      schoolYear: '',
+      organization: '',
+      durationMinutes: '90',
+      totalPoints: '10',
+      visibility: 'PUBLIC',
+    });
     setCreateOpen(true);
   };
 
@@ -326,6 +349,9 @@ export function ExamsPage() {
     try {
       await examsApi.deleteExam(deletingExam.id);
       setDeletingExam(null);
+      if (page > 0 && examsQuery.data && examsQuery.data.items.length === 1) {
+        setPage((p) => Math.max(0, p - 1));
+      }
       toast.success('Đã xóa đề thi');
       await invalidate();
     } catch (err) {
@@ -424,6 +450,12 @@ export function ExamsPage() {
                 setSubject('');
                 setGrade('');
                 setPage(0);
+                if (searchParams.has('keyword') || searchParams.has('numericId')) {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('keyword');
+                  next.delete('numericId');
+                  setSearchParams(next, { replace: true });
+                }
               }}
             >
               Đặt lại
@@ -472,22 +504,37 @@ export function ExamsPage() {
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
           </div>
-        ) : !examsQuery.data || examsQuery.data.items.length === 0 ? (
-          <EmptyState
-            title="Chưa có đề thi"
-            action={
-              canAuthor ? (
-                <div className="flex items-center gap-2">
-                  <Button variant="soft" onClick={() => openModal('pdf')}>
-                    Tải PDF lên
-                  </Button>
-                  <Button variant="secondary" onClick={() => openModal('manual')}>
-                    Tạo đề thi
-                  </Button>
-                </div>
-              ) : undefined
-            }
+        ) : examsQuery.isError ? (
+          <QueryErrorState
+            error={examsQuery.error}
+            onRetry={() => void examsQuery.refetch()}
           />
+        ) : !examsQuery.data || examsQuery.data.items.length === 0 ? (
+          <>
+            <EmptyState
+              title="Chưa có đề thi"
+              action={
+                canAuthor ? (
+                  <div className="flex items-center gap-2">
+                    <Button variant="soft" onClick={() => openModal('pdf')}>
+                      Tải PDF lên
+                    </Button>
+                    <Button variant="secondary" onClick={() => openModal('manual')}>
+                      Tạo đề thi
+                    </Button>
+                  </div>
+                ) : undefined
+              }
+            />
+            {examsQuery.data && page > 0 && examsQuery.data.totalElements > 0 && (
+              <Pagination
+                page={examsQuery.data.page}
+                totalPages={examsQuery.data.totalPages}
+                totalElements={examsQuery.data.totalElements}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         ) : (
           <>
             <TableContainer>
@@ -792,7 +839,10 @@ export function ExamsPage() {
                     <button
                       type="button"
                       aria-label="Bỏ chọn tệp"
-                      onClick={() => setPdfFile(null)}
+                      onClick={() => {
+                        setPdfFile(null);
+                        if (pdfInputRef.current) pdfInputRef.current.value = '';
+                      }}
                       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#ECEEF1] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={1.75} />

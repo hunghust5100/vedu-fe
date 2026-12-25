@@ -41,6 +41,23 @@ export interface MatrixBankSummaryParams {
   visibilityScope?: MatrixVisibilityScope;
 }
 
+function parseSeedSafeResponse(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const safe = raw.replace(/"seed"\s*:\s*(-?\d+)/g, '"seed":"$1"');
+  try {
+    return JSON.parse(safe);
+  } catch {
+    return raw;
+  }
+}
+
+function serializeSeedSafeRequest(data: unknown): unknown {
+  if (data === undefined || data === null) return data;
+  if (typeof data === 'string') return data;
+  const json = JSON.stringify(data);
+  return json.replace(/"seed"\s*:\s*"(-?\d+)"/g, '"seed":$1');
+}
+
 export const examMatricesApi = {
   async searchMatrices(
     params: ExamMatrixSearchParams = {},
@@ -128,6 +145,9 @@ export const examMatricesApi = {
     const res = await http.post<ApiResponse<MatrixAvailabilityResponse>>(
       '/exam-matrices/availability',
       payload,
+      {
+        transformRequest: [serializeSeedSafeRequest],
+      },
     );
     return res.data.data;
   },
@@ -139,6 +159,10 @@ export const examMatricesApi = {
     const res = await http.post<ApiResponse<MatrixPreviewResponse>>(
       `/exam-matrices/${id}/preview`,
       payload ?? {},
+      {
+        transformRequest: [serializeSeedSafeRequest],
+        transformResponse: [parseSeedSafeResponse],
+      },
     );
     return res.data.data;
   },
@@ -149,6 +173,10 @@ export const examMatricesApi = {
     const res = await http.post<ApiResponse<MatrixPreviewResponse>>(
       '/exam-matrices/preview',
       payload,
+      {
+        transformRequest: [serializeSeedSafeRequest],
+        transformResponse: [parseSeedSafeResponse],
+      },
     );
     return res.data.data;
   },
@@ -160,6 +188,10 @@ export const examMatricesApi = {
     const res = await http.post<ApiResponse<GeneratedExamFromMatrixResponse>>(
       `/exam-matrices/${id}/generate`,
       payload ?? {},
+      {
+        transformRequest: [serializeSeedSafeRequest],
+        transformResponse: [parseSeedSafeResponse],
+      },
     );
     return res.data.data;
   },
@@ -170,6 +202,10 @@ export const examMatricesApi = {
     const res = await http.post<ApiResponse<GeneratedExamFromMatrixResponse>>(
       '/exam-matrices/generate',
       payload,
+      {
+        transformRequest: [serializeSeedSafeRequest],
+        transformResponse: [parseSeedSafeResponse],
+      },
     );
     return res.data.data;
   },

@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
@@ -224,6 +225,30 @@ export function ExamMatrixBuilderPage() {
   const [hydratedId, setHydratedId] = useState<string | null>(null);
 
   useEffect(() => {
+    setAvailability(null);
+    setGenerateOpen(false);
+    setHydratedId(null);
+    if (!id) {
+      setTitle('');
+      setDescription('');
+      setSubject('');
+      setGrade('');
+      setExamType('');
+      setSchoolYear('');
+      setOrganization('');
+      setDurationMinutes('90');
+      setTotalPoints('10');
+      setVisibility('PRIVATE');
+      setStatus('ACTIVE');
+      setInstructions([]);
+      setClosing([]);
+      setShowInstructionsEditor(false);
+      setSections([makeEmptySection(0)]);
+      setDirty(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
     if (!existing || hydratedId === existing.id) return;
     setTitle(existing.title);
     setDescription(existing.description || '');
@@ -296,6 +321,7 @@ export function ExamMatrixBuilderPage() {
 
   const markDirty = () => {
     setDirty(true);
+    setAvailability(null);
   };
 
   const sectionPayloads = useMemo(() => toSectionPayloads(sections), [sections]);
@@ -486,6 +512,15 @@ export function ExamMatrixBuilderPage() {
     );
   }
 
+  if (!isNew && matrixQuery.isError) {
+    return (
+      <QueryErrorState
+        error={matrixQuery.error}
+        onRetry={() => void matrixQuery.refetch()}
+      />
+    );
+  }
+
   if (!isNew && !existing) {
     return (
       <Card className="p-8 text-center space-y-3">
@@ -635,7 +670,18 @@ export function ExamMatrixBuilderPage() {
               disabled={!canEdit}
               value={subject}
               onChange={(e) => {
-                setSubject(e.target.value);
+                const nextSubject = e.target.value;
+                setSubject(nextSubject);
+                setSections((prev) =>
+                  prev.map((sec) => ({
+                    ...sec,
+                    cells: sec.cells.map((cell) =>
+                      cell.inheritMatrixFilters && cell.topicId
+                        ? { ...cell, topicId: '', topicMissing: false }
+                        : cell,
+                    ),
+                  })),
+                );
                 markDirty();
               }}
               placeholder="Toán"
@@ -1024,7 +1070,11 @@ export function ExamMatrixBuilderPage() {
                           onChange={(topicId) =>
                             updateCell(sIdx, cIdx, { topicId, topicMissing: false })
                           }
-                          subject={subject.trim() || undefined}
+                          subject={
+                            cell.inheritMatrixFilters
+                              ? subject.trim() || undefined
+                              : undefined
+                          }
                           disabled={!canEdit}
                         />
                         <Input

@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
@@ -247,6 +248,13 @@ export function ClassroomsPage() {
           <Skeleton className="h-40 w-full" />
           <Skeleton className="h-40 w-full" />
         </div>
+      ) : classroomsQuery.isError ? (
+        <Card className="p-4">
+          <QueryErrorState
+            error={classroomsQuery.error}
+            onRetry={() => void classroomsQuery.refetch()}
+          />
+        </Card>
       ) : !classroomsQuery.data || classroomsQuery.data.items.length === 0 ? (
         <Card className="p-6">
           <EmptyState

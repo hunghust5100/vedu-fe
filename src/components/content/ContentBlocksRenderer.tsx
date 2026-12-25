@@ -3,6 +3,7 @@ import katex from 'katex';
 import { Image as ImageIcon } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/cn';
+import { resolveMediaUrl } from '@/lib/media';
 import type { ContentBlock } from '@/types/content';
 
 interface ContentBlocksRendererProps {
@@ -48,7 +49,7 @@ function tokenizeText(text: string): InlineToken[] {
 
 function renderKatexSafe(tex: string, displayMode: boolean): string {
   try {
-    return katex.renderToString(tex, { displayMode, throwOnError: false });
+    return katex.renderToString(tex, { displayMode, throwOnError: false, trust: false });
   } catch {
     return tex;
   }
@@ -129,7 +130,7 @@ export function ContentBlocksRenderer({
               );
 
             case 'image': {
-              const url = block.resolvedUrl || block.src || '';
+              const url = resolveMediaUrl(block.resolvedUrl || block.src) || '';
               return (
                 <figure key={index} className="space-y-1">
                   {url ? (
@@ -168,7 +169,7 @@ export function ContentBlocksRenderer({
             }
 
             case 'audio': {
-              const url = block.resolvedUrl || block.src || '';
+              const url = resolveMediaUrl(block.resolvedUrl || block.src) || '';
               return (
                 <div
                   key={index}
@@ -201,7 +202,8 @@ export function ContentBlocksRenderer({
             }
 
             case 'video': {
-              const url = block.resolvedUrl || block.src || '';
+              const url = resolveMediaUrl(block.resolvedUrl || block.src) || '';
+              const posterUrl = resolveMediaUrl(block.posterResolvedUrl) || undefined;
               return (
                 <div
                   key={index}
@@ -215,7 +217,7 @@ export function ContentBlocksRenderer({
                   {url ? (
                     <video
                       controls
-                      poster={block.posterResolvedUrl || undefined}
+                      poster={posterUrl}
                       src={url}
                       className="max-h-[340px] w-full rounded-[4px] bg-black"
                     />

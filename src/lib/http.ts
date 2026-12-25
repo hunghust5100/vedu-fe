@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 import { AppApiError, type ApiErrorResponse, type ApiResponse } from '@/types/api';
@@ -20,11 +21,13 @@ export const http = axios.create({
 });
 
 let refreshPromise: Promise<string | null> | null = null;
+let handlingAuthFailure = false;
 
 async function performTokenRefresh(): Promise<string | null> {
   const { refreshToken, setSession, clearSession } = useAuthStore.getState();
   if (!refreshToken) {
     clearSession();
+    queryClient.clear();
     return null;
   }
 
@@ -37,12 +40,15 @@ async function performTokenRefresh(): Promise<string | null> {
     const authData = res.data?.data;
     if (!authData?.accessToken) {
       clearSession();
+      queryClient.clear();
       return null;
     }
+    handlingAuthFailure = false;
     setSession(authData);
     return authData.accessToken;
   } catch {
     clearSession();
+    queryClient.clear();
     return null;
   }
 }
@@ -155,7 +161,8 @@ http.interceptors.response.use(
     const isAuthPublicEndpoint =
       url.includes('/auth/login') ||
       url.includes('/auth/register') ||
-      url.includes('/auth/refresh');
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/logout');
 
     if (status === 401 && originalRequest && !originalRequest._retry && !isAuthPublicEndpoint) {
       originalRequest._retry = true;
@@ -172,9 +179,15 @@ http.interceptors.response.use(
         return http(originalRequest);
       }
 
-      toast.warning('Phiên đăng nhập đã hết hạn');
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.assign('/login');
+      if (!handlingAuthFailure) {
+        handlingAuthFailure = true;
+        toast.warning('Phiên đăng nhập đã hết hạn');
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          window.location.assign('/login');
+        }
+        window.setTimeout(() => {
+          handlingAuthFailure = false;
+        }, 2000);
       }
       return Promise.reject(toAppApiError(error));
     }

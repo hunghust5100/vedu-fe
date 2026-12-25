@@ -42,6 +42,30 @@ function makeEmptyOption(key: string, text = ''): QuestionOption {
   return { key, content: [{ type: 'text', text }] };
 }
 
+function getNextUniqueKey(
+  existingKeys: string[],
+  candidates: string[],
+  fallbackPrefix: string,
+): string {
+  const used = new Set(existingKeys.map((k) => k.trim()));
+  for (const c of candidates) {
+    if (!used.has(c)) return c;
+  }
+  let n = 1;
+  while (used.has(`${fallbackPrefix}${n}`)) n += 1;
+  return `${fallbackPrefix}${n}`;
+}
+
+function hasDuplicateKeys(keys: string[]): boolean {
+  const seen = new Set<string>();
+  for (const k of keys) {
+    const trimmed = k.trim();
+    if (seen.has(trimmed)) return true;
+    seen.add(trimmed);
+  }
+  return false;
+}
+
 export function QuestionForm({
   initial,
   defaultSubject = '',
@@ -251,6 +275,10 @@ export function QuestionForm({
         toast.warning('Mỗi phương án cần có mã và nội dung');
         return;
       }
+      if (hasDuplicateKeys(normalizedOptions.map((o) => o.key))) {
+        toast.warning('Mã phương án bị trùng, vui lòng kiểm tra lại');
+        return;
+      }
 
       if (type === 'SINGLE_CHOICE') {
         builtPayload = {
@@ -344,6 +372,10 @@ export function QuestionForm({
         toast.warning('Mỗi mệnh đề cần có mã và nội dung');
         return;
       }
+      if (hasDuplicateKeys(normalizedStatements.map((s) => s.key))) {
+        toast.warning('Mã mệnh đề bị trùng, vui lòng kiểm tra lại');
+        return;
+      }
       builtPayload = {
         type: 'TRUE_FALSE_MULTI',
         statements: normalizedStatements,
@@ -380,6 +412,14 @@ export function QuestionForm({
       }
       if (normalizedChoices.some((c) => !c.key || c.content.length === 0)) {
         toast.warning('Mỗi thẻ đáp án cần có mã và nội dung');
+        return;
+      }
+      if (hasDuplicateKeys(normalizedBlanks.map((b) => b.key))) {
+        toast.warning('Mã chỗ khuyết bị trùng, vui lòng kiểm tra lại');
+        return;
+      }
+      if (hasDuplicateKeys(normalizedChoices.map((c) => c.key))) {
+        toast.warning('Mã thẻ đáp án bị trùng, vui lòng kiểm tra lại');
         return;
       }
 
@@ -609,8 +649,11 @@ export function QuestionForm({
                 variant="secondary"
                 icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
                 onClick={() => {
-                  const nextKey =
-                    OPTION_KEYS[options.length] ?? `O${options.length + 1}`;
+                  const nextKey = getNextUniqueKey(
+                    options.map((o) => o.key),
+                    OPTION_KEYS,
+                    'O',
+                  );
                   setOptions([...options, makeEmptyOption(nextKey)]);
                 }}
               >
@@ -653,9 +696,21 @@ export function QuestionForm({
                         type="text"
                         value={opt.key}
                         onChange={(e) => {
+                          const oldKey = opt.key;
+                          const newKey = e.target.value;
                           const next = [...options];
-                          next[idx] = { ...opt, key: e.target.value };
+                          next[idx] = { ...opt, key: newKey };
                           setOptions(next);
+                          if (oldKey && oldKey !== newKey) {
+                            if (singleKey === oldKey) {
+                              setSingleKey(newKey);
+                            }
+                            if (multiKeys.includes(oldKey)) {
+                              setMultiKeys(
+                                multiKeys.map((k) => (k === oldKey ? newKey : k)),
+                              );
+                            }
+                          }
                         }}
                         className="h-7 w-14 rounded-[4px] border border-[#DADCE0] px-2 text-center font-mono text-[12px] font-semibold"
                       />
@@ -792,8 +847,11 @@ export function QuestionForm({
               variant="secondary"
               icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
               onClick={() => {
-                const nextKey =
-                  STATEMENT_KEYS[statements.length] ?? `s${statements.length + 1}`;
+                const nextKey = getNextUniqueKey(
+                  statements.map((s) => s.key),
+                  STATEMENT_KEYS,
+                  's',
+                );
                 setStatements([...statements, makeEmptyOption(nextKey)]);
                 setTfmAnswers({ ...tfmAnswers, [nextKey]: true });
               }}
@@ -813,9 +871,17 @@ export function QuestionForm({
                       type="text"
                       value={stmt.key}
                       onChange={(e) => {
+                        const oldKey = stmt.key;
+                        const newKey = e.target.value;
                         const next = [...statements];
-                        next[idx] = { ...stmt, key: e.target.value };
+                        next[idx] = { ...stmt, key: newKey };
                         setStatements(next);
+                        if (oldKey && oldKey !== newKey && oldKey in tfmAnswers) {
+                          const updated = { ...tfmAnswers };
+                          updated[newKey] = updated[oldKey];
+                          delete updated[oldKey];
+                          setTfmAnswers(updated);
+                        }
                       }}
                       className="h-7 w-14 rounded-[4px] border border-[#DADCE0] px-2 text-center font-mono text-[12px] font-semibold"
                     />
@@ -896,7 +962,11 @@ export function QuestionForm({
                 variant="secondary"
                 icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
                 onClick={() => {
-                  const key = String(blanks.length + 1);
+                  const key = getNextUniqueKey(
+                    blanks.map((b) => b.key),
+                    [],
+                    '',
+                  );
                   setBlanks([
                     ...blanks,
                     { key, label: `Ô ${key}`, hint: '' },
@@ -916,9 +986,17 @@ export function QuestionForm({
                     placeholder="key (1, 2...)"
                     value={blank.key}
                     onChange={(e) => {
+                      const oldKey = blank.key;
+                      const newKey = e.target.value;
                       const next = [...blanks];
-                      next[idx] = { ...blank, key: e.target.value };
+                      next[idx] = { ...blank, key: newKey };
                       setBlanks(next);
+                      if (oldKey && oldKey !== newKey && oldKey in dndMappings) {
+                        const updated = { ...dndMappings };
+                        updated[newKey] = updated[oldKey];
+                        delete updated[oldKey];
+                        setDndMappings(updated);
+                      }
                     }}
                   />
                 </div>
@@ -977,12 +1055,14 @@ export function QuestionForm({
                 size="sm"
                 variant="secondary"
                 icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                onClick={() =>
-                  setDndChoices([
-                    ...dndChoices,
-                    makeEmptyOption(`c${dndChoices.length + 1}`),
-                  ])
-                }
+                onClick={() => {
+                  const key = getNextUniqueKey(
+                    dndChoices.map((c) => c.key),
+                    [],
+                    'c',
+                  );
+                  setDndChoices([...dndChoices, makeEmptyOption(key)]);
+                }}
               >
                 Thêm thẻ
               </Button>
@@ -997,9 +1077,22 @@ export function QuestionForm({
                     type="text"
                     value={choice.key}
                     onChange={(e) => {
+                      const oldKey = choice.key;
+                      const newKey = e.target.value;
                       const next = [...dndChoices];
-                      next[idx] = { ...choice, key: e.target.value };
+                      next[idx] = { ...choice, key: newKey };
                       setDndChoices(next);
+                      if (oldKey && oldKey !== newKey) {
+                        const updated = { ...dndMappings };
+                        let changed = false;
+                        for (const [bKey, cKey] of Object.entries(updated)) {
+                          if (cKey === oldKey) {
+                            updated[bKey] = newKey;
+                            changed = true;
+                          }
+                        }
+                        if (changed) setDndMappings(updated);
+                      }
                     }}
                     className="h-7 w-16 rounded-[4px] border border-[#DADCE0] px-2 text-center font-mono text-[12px] font-semibold"
                   />
@@ -1050,7 +1143,11 @@ export function QuestionForm({
                   setEssayParts([
                     ...essayParts,
                     {
-                      label: STATEMENT_KEYS[essayParts.length] ?? `${essayParts.length + 1}`,
+                      label: getNextUniqueKey(
+                        essayParts.map((p) => p.label),
+                        STATEMENT_KEYS,
+                        'p',
+                      ),
                       content: [{ type: 'text', text: '' }],
                       points: null,
                     },

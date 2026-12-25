@@ -43,7 +43,7 @@ export function formatCorrectAnswerText(answer?: QuestionAnswer | null): string 
     case 'SINGLE_CHOICE':
       return answer.key;
     case 'MULTIPLE_CHOICE':
-      return answer.keys.join(', ');
+      return (answer.keys ?? []).join(', ');
     case 'TRUE_FALSE':
       return answer.value ? 'Đúng' : 'Sai';
     case 'TRUE_FALSE_MULTI':
@@ -79,7 +79,7 @@ export function isResponseAnswered(
     case 'SINGLE_CHOICE':
       return Boolean(resp.key);
     case 'MULTIPLE_CHOICE':
-      return resp.keys.length > 0;
+      return (resp.keys?.length ?? 0) > 0;
     case 'TRUE_FALSE':
       return resp.value !== null && resp.value !== undefined;
     case 'TRUE_FALSE_MULTI':

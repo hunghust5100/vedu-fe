@@ -39,7 +39,11 @@ interface ContentBlocksEditorProps {
   visibility?: 'PRIVATE' | 'PUBLIC';
 }
 
-export function sanitizeContentBlocks(blocks: ContentBlock[]): ContentBlock[] {
+export function sanitizeContentBlocks(
+  blocks: ContentBlock[],
+  options?: { keepResolvedUrls?: boolean },
+): ContentBlock[] {
+  const keepUrls = Boolean(options?.keepResolvedUrls);
   const result: ContentBlock[] = [];
   for (const block of blocks) {
     if (block.type === 'text') {
@@ -55,7 +59,7 @@ export function sanitizeContentBlocks(blocks: ContentBlock[]): ContentBlock[] {
       continue;
     }
     if (block.type === 'image') {
-      if (block.fileId || block.src?.trim()) {
+      if (block.fileId || block.src?.trim() || (keepUrls && block.resolvedUrl)) {
         result.push({
           type: 'image',
           fileId: block.fileId || undefined,
@@ -64,37 +68,62 @@ export function sanitizeContentBlocks(blocks: ContentBlock[]): ContentBlock[] {
           caption: block.caption?.trim() || undefined,
           kind: block.kind || undefined,
           source: block.source ?? undefined,
+          ...(keepUrls ? { resolvedUrl: block.resolvedUrl } : {}),
         });
       }
       continue;
     }
     if (block.type === 'audio') {
-      if (block.fileId || block.src?.trim() || block.label?.trim() || block.transcript?.trim()) {
+      if (
+        block.fileId ||
+        block.src?.trim() ||
+        block.label?.trim() ||
+        block.transcript?.trim() ||
+        (keepUrls && block.resolvedUrl)
+      ) {
         result.push({
           type: 'audio',
           fileId: block.fileId || undefined,
           src: block.src?.trim() || undefined,
           label: block.label?.trim() || undefined,
           transcript: block.transcript?.trim() || undefined,
+          durationSeconds: block.durationSeconds ?? undefined,
+          ...(keepUrls ? { resolvedUrl: block.resolvedUrl } : {}),
         });
       }
       continue;
     }
     if (block.type === 'video') {
-      if (block.fileId || block.src?.trim()) {
+      if (block.fileId || block.src?.trim() || (keepUrls && block.resolvedUrl)) {
         result.push({
           type: 'video',
           fileId: block.fileId || undefined,
           src: block.src?.trim() || undefined,
           label: block.label?.trim() || undefined,
           caption: block.caption?.trim() || undefined,
+          posterFileId: block.posterFileId || undefined,
+          durationSeconds: block.durationSeconds ?? undefined,
+          ...(keepUrls
+            ? {
+                resolvedUrl: block.resolvedUrl,
+                posterResolvedUrl: block.posterResolvedUrl,
+              }
+            : {}),
         });
       }
       continue;
     }
     if (block.type === 'table') {
       if (block.rows.length > 0) {
-        result.push(block);
+        result.push({
+          ...block,
+          rows: block.rows.map((row) =>
+            row.map((cell) => ({
+              ...cell,
+              content: sanitizeContentBlocks(cell.content || [], options),
+            })),
+          ),
+        });
       }
     }
   }
@@ -112,6 +141,8 @@ export function ContentBlocksEditor({
   const [previewMode, setPreviewMode] = useState(false);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
   const updateBlock = (index: number, nextBlock: ContentBlock) => {
     const copy = [...value];
@@ -181,13 +212,29 @@ export function ContentBlocksEditor({
     try {
       const uploaded = await filesApi.uploadFile(file, category, visibility);
       const presigned = await filesApi.getPresignedDownload(uploaded.id, true);
-      updateBlock(index, {
-        ...block,
+      const current = valueRef.current;
+      let targetIdx = current.indexOf(block);
+      if (targetIdx === -1) {
+        if (index < current.length && current[index].type === block.type) {
+          targetIdx = index;
+        }
+      }
+      if (targetIdx === -1) return;
+      const latestBlock = current[targetIdx] as ImageBlock | AudioBlock | VideoBlock;
+      const copy = [...current];
+      copy[targetIdx] = {
+        ...latestBlock,
         fileId: uploaded.id,
+        src: undefined,
         resolvedUrl: presigned.downloadUrl,
-        ...(block.type === 'image' && !block.alt ? { alt: uploaded.originalFilename } : {}),
-        ...(block.type !== 'image' && !block.label ? { label: uploaded.originalFilename } : {}),
-      });
+        ...(latestBlock.type === 'image' && !latestBlock.alt
+          ? { alt: uploaded.originalFilename }
+          : {}),
+        ...(latestBlock.type !== 'image' && !latestBlock.label
+          ? { label: uploaded.originalFilename }
+          : {}),
+      };
+      onChange(copy);
       toast.success(`Đã tải ${uploaded.originalFilename}`);
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -223,7 +270,10 @@ export function ContentBlocksEditor({
     const nextRows: TableCell[][] = table.rows.map((row, r) =>
       row.map((cell, c) =>
         r === rIdx && c === cIdx
-          ? { ...cell, content: cellText ? [{ type: 'text', text: cellText }] : [] }
+          ? {
+              ...cell,
+              content: cellText.trim() ? [{ type: 'text', text: cellText }] : [],
+            }
           : cell,
       ),
     );
@@ -271,7 +321,9 @@ export function ContentBlocksEditor({
           {value.length === 0 ? (
             <span className="text-[13px] text-[#5F6368]">Chưa có nội dung</span>
           ) : (
-            <ContentBlocksRenderer blocks={sanitizeContentBlocks(value)} />
+            <ContentBlocksRenderer
+              blocks={sanitizeContentBlocks(value, { keepResolvedUrls: true })}
+            />
           )}
         </div>
       ) : (
@@ -387,7 +439,12 @@ export function ContentBlocksEditor({
                           placeholder="URL ảnh (tùy chọn)"
                           value={block.src || ''}
                           onChange={(e) =>
-                            updateBlock(index, { ...block, src: e.target.value })
+                            updateBlock(index, {
+                              ...block,
+                              src: e.target.value,
+                              fileId: undefined,
+                              resolvedUrl: undefined,
+                            })
                           }
                         />
                         <Input
@@ -435,7 +492,12 @@ export function ContentBlocksEditor({
                         placeholder="URL audio (tùy chọn)"
                         value={block.src || ''}
                         onChange={(e) =>
-                          updateBlock(index, { ...block, src: e.target.value })
+                          updateBlock(index, {
+                            ...block,
+                            src: e.target.value,
+                            fileId: undefined,
+                            resolvedUrl: undefined,
+                          })
                         }
                       />
                     </div>
@@ -454,7 +516,12 @@ export function ContentBlocksEditor({
                         placeholder="URL video (tùy chọn)"
                         value={block.src || ''}
                         onChange={(e) =>
-                          updateBlock(index, { ...block, src: e.target.value })
+                          updateBlock(index, {
+                            ...block,
+                            src: e.target.value,
+                            fileId: undefined,
+                            resolvedUrl: undefined,
+                          })
                         }
                       />
                     </div>

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { formatRoleLabel, formatStatusLabel } from '@/lib/format';
 import { toAppApiError } from '@/lib/http';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/authStore';
 import { toast } from '@/store/toastStore';
 
@@ -84,13 +85,15 @@ export function ProfilePage() {
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingAvatar || deletingAvatar) return;
     setSavingProfile(true);
     try {
+      const latestAvatarUrl = useAuthStore.getState().user?.avatarUrl;
       const updated = await authApi.updateMe({
         fullName: fullName.trim(),
         phoneNumber: phoneNumber.trim() || undefined,
         dateOfBirth: dateOfBirth || undefined,
-        avatarUrl: user?.avatarUrl || undefined,
+        avatarUrl: latestAvatarUrl || undefined,
       });
       setUser(updated);
       toast.success('Đã lưu hồ sơ');
@@ -116,6 +119,7 @@ export function ProfilePage() {
     try {
       await authApi.changePassword({ currentPassword, newPassword });
       clearSession();
+      queryClient.clear();
       toast.success('Đã đổi mật khẩu');
       navigate('/login', { replace: true });
     } catch (err) {
@@ -142,7 +146,7 @@ export function ProfilePage() {
                 />
                 <button
                   type="button"
-                  disabled={uploadingAvatar || deletingAvatar}
+                  disabled={uploadingAvatar || deletingAvatar || savingProfile}
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Đổi ảnh đại diện"
                   className="absolute inset-0 flex items-center justify-center rounded-full bg-[#0F172A]/45 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed"
@@ -164,7 +168,7 @@ export function ProfilePage() {
                     size="sm"
                     variant="secondary"
                     loading={uploadingAvatar}
-                    disabled={deletingAvatar}
+                    disabled={deletingAvatar || savingProfile}
                     onClick={() => fileInputRef.current?.click()}
                     icon={<Upload className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   >
@@ -175,7 +179,7 @@ export function ProfilePage() {
                       size="sm"
                       variant="ghost"
                       loading={deletingAvatar}
-                      disabled={uploadingAvatar}
+                      disabled={uploadingAvatar || savingProfile}
                       onClick={handleAvatarDelete}
                       className="text-[#C5221F] hover:bg-[#FCE8E6] hover:text-[#C5221F]"
                       icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
@@ -223,7 +227,12 @@ export function ProfilePage() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button type="submit" variant="primary" loading={savingProfile}>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={savingProfile}
+                disabled={uploadingAvatar || deletingAvatar}
+              >
                 Lưu thay đổi
               </Button>
             </div>

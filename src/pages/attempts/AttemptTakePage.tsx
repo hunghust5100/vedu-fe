@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { QueryErrorState } from '@/components/ui/QueryErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { isResponseAnswered } from '@/lib/attemptFormat';
 import { cn } from '@/lib/cn';
@@ -47,15 +48,24 @@ function formatCountdown(ms: number): string {
 export function AttemptTakePage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const paperQuery = useQuery({
     queryKey: ['attempt-paper', id],
-    queryFn: () => attemptsApi.getAttemptPaper(id),
+    queryFn: () => attemptsApi.getAttemptPaperWithMeta(id),
     enabled: Boolean(id),
-    staleTime: Infinity,
+    staleTime: 0,
   });
 
-  const paper = paperQuery.data;
+  const paper = paperQuery.data?.paper;
+  const serverOffsetMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    const serverTimeMs = paperQuery.data?.serverTimeMs;
+    if (typeof serverTimeMs === 'number' && Number.isFinite(serverTimeMs)) {
+      serverOffsetMsRef.current = serverTimeMs - Date.now();
+    }
+  }, [paperQuery.data?.serverTimeMs]);
 
   const [answers, setAnswers] = useState<Record<string, StudentResponse | null>>(
     {},
@@ -83,12 +93,49 @@ export function AttemptTakePage() {
   const attachmentsRef = useRef(attachments);
   const flaggedRef = useRef(flagged);
   const debounceTimerRef = useRef<number | null>(null);
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const submittingRef = useRef(false);
   const autoSubmittedRef = useRef(false);
+  const autoSubmitRetriesRef = useRef(0);
+  const retryTimerRef = useRef<number | null>(null);
   const lastEventTimeRef = useRef<Record<string, number>>({});
+  const attemptIdRef = useRef(id);
 
   answersRef.current = answers;
   attachmentsRef.current = attachments;
   flaggedRef.current = flagged;
+  attemptIdRef.current = id;
+
+  // Reset state & refs when route param :id changes
+  useEffect(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    dirtyRef.current.clear();
+    saveChainRef.current = Promise.resolve(true);
+    submittingRef.current = false;
+    autoSubmittedRef.current = false;
+    autoSubmitRetriesRef.current = 0;
+    lastEventTimeRef.current = {};
+    serverOffsetMsRef.current = 0;
+    setAnswers({});
+    setAttachments({});
+    setFlagged({});
+    setHydratedId(null);
+    setSaveState('idle');
+    setLastSavedAt(null);
+    setSubmitOpen(false);
+    setSubmitting(false);
+    setReceipt(null);
+    setCheckingQId(null);
+    setCheckResults({});
+    setRemainingMs(null);
+  }, [id]);
 
   // Hydrate initial saved state
   useEffect(() => {
@@ -138,37 +185,87 @@ export function AttemptTakePage() {
     return list;
   }, [paper]);
 
-  const flushDirtyAnswers = useCallback(async () => {
-    if (!id || dirtyRef.current.size === 0) return;
+  const flushDirtyAnswers = useCallback((): Promise<boolean> => {
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    const qIds = Array.from(dirtyRef.current);
-    dirtyRef.current.clear();
-    setSaveState('saving');
-    try {
-      await attemptsApi.saveAnswers(id, {
-        answers: qIds.map((qId) => ({
-          questionId: qId,
-          response: answersRef.current[qId] ?? null,
-          attachmentFileIds: attachmentsRef.current[qId] ?? [],
-          flagged: Boolean(flaggedRef.current[qId]),
-        })),
-      });
-      setSaveState('saved');
-      setLastSavedAt(
-        new Date().toLocaleTimeString('vi-VN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        }),
-      );
-    } catch {
-      qIds.forEach((qId) => dirtyRef.current.add(qId));
-      setSaveState('error');
-    }
-  }, [id]);
+
+    const targetId = attemptIdRef.current;
+    if (!targetId) return Promise.resolve(true);
+
+    const runSave = async (): Promise<boolean> => {
+      let ok = true;
+      while (dirtyRef.current.size > 0 && attemptIdRef.current === targetId) {
+        const qIds = Array.from(dirtyRef.current);
+        dirtyRef.current.clear();
+        setSaveState('saving');
+        try {
+          await attemptsApi.saveAnswers(targetId, {
+            answers: qIds.map((qId) => ({
+              questionId: qId,
+              response: answersRef.current[qId] ?? null,
+              attachmentFileIds: attachmentsRef.current[qId] ?? [],
+              flagged: Boolean(flaggedRef.current[qId]),
+            })),
+          });
+          if (dirtyRef.current.size === 0) {
+            setSaveState('saved');
+            setLastSavedAt(
+              new Date().toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              }),
+            );
+          }
+        } catch {
+          qIds.forEach((qId) => dirtyRef.current.add(qId));
+          setSaveState('error');
+          ok = false;
+          break;
+        }
+      }
+      return ok;
+    };
+
+    const nextChain = saveChainRef.current.then(runSave, runSave);
+    saveChainRef.current = nextChain;
+    return nextChain;
+  }, []);
+
+  // Warn before closing/reloading tab with unsaved changes
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (
+        paper?.status === 'IN_PROGRESS' &&
+        !receipt &&
+        (dirtyRef.current.size > 0 || saveState === 'saving' || saveState === 'error')
+      ) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [paper?.status, receipt, saveState]);
+
+  // Flush pending dirty answers on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      if (dirtyRef.current.size > 0 && !submittingRef.current) {
+        void flushDirtyAnswers();
+      }
+    };
+  }, [flushDirtyAnswers]);
 
   const scheduleAutosave = useCallback(
     (questionId: string) => {
@@ -185,13 +282,23 @@ export function AttemptTakePage() {
 
   const handleSubmit = useCallback(
     async (isAuto = false) => {
-      if (!id || submitting) return;
+      if (!id || submittingRef.current) return;
+      submittingRef.current = true;
       setSubmitting(true);
       try {
-        await flushDirtyAnswers();
+        const flushed = await flushDirtyAnswers();
+        if (!flushed && !isAuto) {
+          toast.error(
+            'Không thể lưu các thay đổi cuối cùng trước khi nộp. Vui lòng kiểm tra mạng và thử lại.',
+          );
+          return;
+        }
         const result = await attemptsApi.submitAttempt(id);
+        dirtyRef.current.clear();
         setSubmitOpen(false);
-        if (result.scoreVisible) {
+        await queryClient.invalidateQueries({ queryKey: ['attempt-paper', id] });
+        await queryClient.invalidateQueries({ queryKey: ['my-attempts'] });
+        if (result.scoreVisible || (result.answers && result.answers.length > 0)) {
           toast.success(
             isAuto ? 'Đã hết giờ — hệ thống đã tự nộp bài' : 'Đã nộp bài thành công',
           );
@@ -201,22 +308,30 @@ export function AttemptTakePage() {
         }
       } catch (err) {
         toast.error(toAppApiError(err).message);
+        if (isAuto && autoSubmitRetriesRef.current < 3) {
+          autoSubmitRetriesRef.current += 1;
+          retryTimerRef.current = window.setTimeout(() => {
+            autoSubmittedRef.current = false;
+          }, 5000);
+        }
       } finally {
+        submittingRef.current = false;
         setSubmitting(false);
       }
     },
-    [id, submitting, flushDirtyAnswers, navigate],
+    [id, flushDirtyAnswers, navigate, queryClient],
   );
 
-  // Countdown timer synced to server expiresAt
+  // Countdown timer synced to server expiresAt with server clock offset
   useEffect(() => {
-    if (!paper?.expiresAt || receipt) {
+    if (!paper || paper.status !== 'IN_PROGRESS' || !paper.expiresAt || receipt) {
       setRemainingMs(null);
       return;
     }
     const target = new Date(paper.expiresAt).getTime();
     const tick = () => {
-      const diff = target - Date.now();
+      const nowServer = Date.now() + serverOffsetMsRef.current;
+      const diff = target - nowServer;
       setRemainingMs(Math.max(0, diff));
       if (diff <= 0 && !autoSubmittedRef.current) {
         autoSubmittedRef.current = true;
@@ -226,7 +341,7 @@ export function AttemptTakePage() {
     tick();
     const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
-  }, [paper?.expiresAt, receipt, handleSubmit]);
+  }, [paper?.id, paper?.status, paper?.expiresAt, receipt, handleSubmit]);
 
   // Lightweight proctoring events for EXAM_SESSION
   useEffect(() => {
@@ -275,6 +390,24 @@ export function AttemptTakePage() {
       <div className="min-h-screen bg-[#F8F9FA] p-6 space-y-4">
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  if (paperQuery.isError) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+        <Card className="max-w-[460px] w-full p-4">
+          <QueryErrorState
+            error={paperQuery.error}
+            onRetry={() => void paperQuery.refetch()}
+          />
+          <div className="flex justify-center pb-2">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/my-attempts')}>
+              Về lịch sử làm bài
+            </Button>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -442,6 +575,7 @@ export function AttemptTakePage() {
                         response={answers[q.questionId] ?? null}
                         attachmentFileIds={attachments[q.questionId] ?? []}
                         flagged={Boolean(flagged[q.questionId])}
+                        disabled={submitting}
                         onChange={(nextResp, nextAtt) => {
                           setAnswers((prev) => ({
                             ...prev,
@@ -451,6 +585,12 @@ export function AttemptTakePage() {
                             ...prev,
                             [q.questionId]: nextAtt,
                           }));
+                          setCheckResults((prev) => {
+                            if (!(q.questionId in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[q.questionId];
+                            return next;
+                          });
                           scheduleAutosave(q.questionId);
                         }}
                         onToggleFlag={() => {
@@ -497,6 +637,7 @@ export function AttemptTakePage() {
                             response={answers[q.questionId] ?? null}
                             attachmentFileIds={attachments[q.questionId] ?? []}
                             flagged={Boolean(flagged[q.questionId])}
+                            disabled={submitting}
                             onChange={(nextResp, nextAtt) => {
                               setAnswers((prev) => ({
                                 ...prev,
@@ -506,6 +647,12 @@ export function AttemptTakePage() {
                                 ...prev,
                                 [q.questionId]: nextAtt,
                               }));
+                              setCheckResults((prev) => {
+                                if (!(q.questionId in prev)) return prev;
+                                const next = { ...prev };
+                                delete next[q.questionId];
+                                return next;
+                              });
                               scheduleAutosave(q.questionId);
                             }}
                             onToggleFlag={() => {
