@@ -176,7 +176,7 @@ export function InboxPage() {
                       </Badge>
                       {item.questionNumericId && (
                         <Badge tone="neutral" className="font-mono">
-                          Câu #{item.questionNumericId}
+                          Câu ID {item.questionNumericId}
                         </Badge>
                       )}
                       {item.topicFullPath && (
@@ -256,7 +256,7 @@ export function InboxPage() {
         onClose={() => setActiveItem(null)}
         title={
           activeItem?.questionNumericId
-            ? `Hỏi đáp Câu #${activeItem.questionNumericId}`
+            ? `Hỏi đáp Câu ID ${activeItem.questionNumericId}`
             : 'Hỏi đáp Câu hỏi'
         }
         size="lg"

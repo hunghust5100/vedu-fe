@@ -6,7 +6,6 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Search,
   User as UserIcon,
 } from 'lucide-react';
 import { authApi } from '@/api/auth.api';
@@ -31,7 +30,6 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
   const sidebarCollapsed = useLayoutStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
 
-  const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -54,21 +52,6 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = query.trim();
-    if (!clean) {
-      toast.info('Nhập từ khóa để tìm kiếm');
-      return;
-    }
-    const numMatch = clean.match(/^#(\d+)$/);
-    if (numMatch) {
-      navigate(`/exams?numericId=${numMatch[1]}`);
-      return;
-    }
-    navigate(`/exams?keyword=${encodeURIComponent(clean)}`);
-  };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -111,25 +94,6 @@ export function Header({ onMobileMenuToggle }: HeaderProps) {
           <VeduLogo variant="horizontal" size="sm" />
         </Link>
       </div>
-
-      <form
-        onSubmit={handleSearch}
-        className="hidden sm:flex flex-1 max-w-[440px] items-center"
-      >
-        <div className="relative w-full">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5F6368]"
-            strokeWidth={1.75}
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm kiếm đề thi (#mã hoặc từ khóa)..."
-            className="h-9 w-full rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] pl-9 pr-3 text-[13px] text-[#202124] placeholder:text-[#5F6368] focus:bg-white focus:border-[#1D5CE5] focus:outline-none focus:ring-2 focus:ring-[#EBF2FF]"
-          />
-        </div>
-      </form>
 
       <div className="flex items-center gap-1.5">
         {canModerate && (

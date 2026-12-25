@@ -43,6 +43,16 @@ export const questionGroupsApi = {
     return res.data.data;
   },
 
+  async searchGroupsDetailed(
+    params: QuestionGroupSearchParams & { resolveMediaUrls?: boolean } = {},
+  ): Promise<PageResponse<QuestionGroupResponse>> {
+    const res = await http.get<ApiResponse<PageResponse<QuestionGroupResponse>>>(
+      '/question-groups/detailed',
+      { params: compactParams({ resolveMediaUrls: true, ...params }) },
+    );
+    return res.data.data;
+  },
+
   async getGroup(id: string, resolveMediaUrls = true): Promise<QuestionGroupResponse> {
     const res = await http.get<ApiResponse<QuestionGroupResponse>>(
       `/question-groups/${id}`,

@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, RefreshCw, RotateCcw } from 'lucide-react';
+import { Eye, Play, RefreshCw, RotateCcw } from 'lucide-react';
 import { outboxApi } from '@/api/outbox.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -143,44 +144,49 @@ export function OutboxPage() {
         ))}
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as OutboxEventStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="PENDING">Chờ xử lý</option>
-            <option value="PROCESSING">Đang xử lý</option>
-            <option value="PROCESSED">Đã xử lý</option>
-            <option value="DEAD">Lỗi (Dead)</option>
-          </Select>
+      <SearchFilterBar
+        value={aggregateType}
+        onChange={(val) => {
+          setAggregateType(val);
+          setPage(0);
+        }}
+        placeholder="Lọc theo Aggregate Type (VD: OCR_JOB)..."
+        filterCount={[status, eventType].filter(Boolean).length}
+        onResetFilters={() => {
+          setStatus('');
+          setEventType('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as OutboxEventStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ xử lý</option>
+              <option value="PROCESSING">Đang xử lý</option>
+              <option value="PROCESSED">Đã xử lý</option>
+              <option value="DEAD">Lỗi (Dead)</option>
+            </Select>
 
-          <Select
-            value={eventType}
-            onChange={(e) => {
-              setEventType(e.target.value as OutboxEventType | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả loại sự kiện</option>
-            <option value="OCR_JOB_DISPATCH">Gửi tác vụ OCR</option>
-            <option value="STORAGE_DELETE_OBJECT">Xóa tệp Object Store</option>
-          </Select>
-
-          <Input
-            placeholder="Aggregate Type (vd: OCR_JOB)"
-            value={aggregateType}
-            onChange={(e) => {
-              setAggregateType(e.target.value);
-              setPage(0);
-            }}
-          />
-        </div>
-      </Card>
+            <Select
+              value={eventType}
+              onChange={(e) => {
+                setEventType(e.target.value as OutboxEventType | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả loại sự kiện</option>
+              <option value="OCR_JOB_DISPATCH">Gửi tác vụ OCR</option>
+              <option value="STORAGE_DELETE_OBJECT">Xóa tệp Object Store</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {eventsQuery.isLoading ? (
@@ -238,26 +244,25 @@ export function OutboxPage() {
                       {formatDateTime(ev.createdAt)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSelectedEvent(ev)}
-                        >
-                          Chi tiết
-                        </Button>
-                        {(ev.status === 'DEAD' || ev.status === 'PENDING') && (
-                          <Button
-                            size="sm"
-                            variant="soft"
-                            loading={retryingId === ev.id}
-                            icon={<RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => handleRetry(ev)}
-                          >
-                            Thử lại
-                          </Button>
-                        )}
-                      </div>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'detail',
+                            label: 'Chi tiết sự kiện',
+                            icon: <Eye className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => setSelectedEvent(ev),
+                            tone: 'primary',
+                          },
+                          {
+                            id: 'retry',
+                            label: 'Thử lại',
+                            icon: <RotateCcw className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void handleRetry(ev),
+                            loading: retryingId === ev.id,
+                            hidden: ev.status !== 'DEAD' && ev.status !== 'PENDING',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

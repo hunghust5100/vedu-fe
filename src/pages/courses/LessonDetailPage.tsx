@@ -554,7 +554,7 @@ export function LessonDetailPage() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="neutral" className="font-mono">
-                          #{item.examBrief.numericId}
+                          ID {item.examBrief.numericId}
                         </Badge>
                         <span className="text-[14px] font-semibold text-[#202124]">
                           {item.examBrief.title}
@@ -596,7 +596,7 @@ export function LessonDetailPage() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="neutral" className="font-mono">
-                          #{item.examSessionBrief.numericId}
+                          ID {item.examSessionBrief.numericId}
                         </Badge>
                         <span className="text-[14px] font-semibold text-[#202124]">
                           {item.examSessionBrief.title}
@@ -749,7 +749,7 @@ export function LessonDetailPage() {
                 <option value="">Chọn đề thi...</option>
                 {(publishedExamsQuery.data?.items ?? []).map((ex) => (
                   <option key={ex.id} value={ex.id}>
-                    #{ex.numericId} · {ex.title}
+                    ID {ex.numericId} · {ex.title}
                   </option>
                 ))}
               </Select>
@@ -804,7 +804,7 @@ export function LessonDetailPage() {
               <option value="">Chọn kỳ thi...</option>
               {(examSessionsPickerQuery.data?.items ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
-                  #{s.numericId} · {s.title} ({formatStatusLabel(s.status)})
+                  ID {s.numericId} · {s.title} ({formatStatusLabel(s.status)})
                 </option>
               ))}
             </Select>

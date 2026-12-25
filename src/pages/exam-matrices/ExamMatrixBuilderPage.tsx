@@ -471,7 +471,7 @@ export function ExamMatrixBuilderPage() {
       };
       if (isNew) {
         const created = await examMatricesApi.createMatrix(basePayload);
-        toast.success(`Đã tạo mẫu ma trận #${created.numericId}`);
+        toast.success(`Đã tạo mẫu ma trận ID ${created.numericId}`);
         await queryClient.invalidateQueries({ queryKey: ['exam-matrices'] });
         setDirty(false);
         navigate(`/exam-matrices/${created.id}`, { replace: true });
@@ -495,7 +495,7 @@ export function ExamMatrixBuilderPage() {
     if (!id) return;
     try {
       const cloned = await examMatricesApi.cloneMatrix(id);
-      toast.success(`Đã nhân bản thành mẫu #${cloned.numericId}`);
+      toast.success(`Đã nhân bản thành mẫu ID ${cloned.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['exam-matrices'] });
       navigate(`/exam-matrices/${cloned.id}`);
     } catch (err) {
@@ -549,7 +549,7 @@ export function ExamMatrixBuilderPage() {
           </Button>
           {existing && (
             <Badge tone="neutral" className="font-mono">
-              #{existing.numericId}
+              ID {existing.numericId}
             </Badge>
           )}
           <h1 className="truncate text-[20px] font-semibold text-[#202124]">

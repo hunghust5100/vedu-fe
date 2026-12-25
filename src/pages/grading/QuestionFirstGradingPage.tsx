@@ -131,7 +131,7 @@ function EntryRow({
                   icon={<Paperclip className="h-3.5 w-3.5" strokeWidth={1.75} />}
                   onClick={() => void handleOpenAttachment(fid)}
                 >
-                  Tệp #{i + 1}
+                  Tệp {i + 1}
                 </Button>
               ))}
             </div>

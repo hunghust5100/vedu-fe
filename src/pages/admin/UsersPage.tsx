@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Pencil, Plus, Trash2, Unlock } from 'lucide-react';
 import { usersApi } from '@/api/users.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -221,44 +223,50 @@ export function UsersPage() {
         </Button>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input
-            placeholder="Tìm tên, username, email..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as UserRole | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả vai trò</option>
-            <option value="ADMIN">Quản trị viên</option>
-            <option value="TEACHER">Giáo viên</option>
-            <option value="STUDENT">Học sinh</option>
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as UserStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="INACTIVE">Tạm ngưng</option>
-            <option value="LOCKED">Đã khóa</option>
-            <option value="PENDING_VERIFICATION">Chờ xác minh</option>
-            <option value="DELETED">Đã xóa</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên, username hoặc email..."
+        filterCount={[roleFilter, statusFilter].filter(Boolean).length}
+        onResetFilters={() => {
+          setRoleFilter('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value as UserRole | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả vai trò</option>
+              <option value="ADMIN">Quản trị viên</option>
+              <option value="TEACHER">Giáo viên</option>
+              <option value="STUDENT">Học sinh</option>
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as UserStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="INACTIVE">Tạm ngưng</option>
+              <option value="LOCKED">Đã khóa</option>
+              <option value="PENDING_VERIFICATION">Chờ xác minh</option>
+              <option value="DELETED">Đã xóa</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {usersQuery.isLoading ? (
@@ -350,49 +358,43 @@ export function UsersPage() {
                       {u.status === 'DELETED' ? (
                         <span className="text-[12px] text-[#5F6368]">—</span>
                       ) : (
-                        <div className="inline-flex items-center gap-0.5">
-                          {u.status === 'LOCKED' && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Mở khóa"
-                              aria-label="Mở khóa"
-                              className="px-2"
-                              icon={<Unlock className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => handleUnlock(u)}
-                            />
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title="Đặt mật khẩu"
-                            aria-label="Đặt mật khẩu"
-                            className="px-2"
-                            icon={<KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => {
-                              setResetTarget(u);
-                              setNewPassword('');
-                            }}
-                          />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => openEdit(u)}
-                          >
-                            Sửa
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title={u.id === currentUser?.id ? 'Không thể tự xóa tài khoản' : 'Xóa'}
-                            aria-label="Xóa"
-                            disabled={u.id === currentUser?.id}
-                            className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                            icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => setDeletingUser(u)}
-                          />
-                        </div>
+                        <ActionBar
+                          actions={[
+                            {
+                              id: 'edit',
+                              label: 'Chỉnh sửa',
+                              icon: <Pencil className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => openEdit(u),
+                            },
+                            {
+                              id: 'reset-pwd',
+                              label: 'Đặt lại mật khẩu',
+                              icon: <KeyRound className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => {
+                                setResetTarget(u);
+                                setNewPassword('');
+                              },
+                            },
+                            {
+                              id: 'unlock',
+                              label: 'Mở khóa tài khoản',
+                              icon: <Unlock className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => void handleUnlock(u),
+                              hidden: u.status !== 'LOCKED',
+                            },
+                            {
+                              id: 'delete',
+                              label:
+                                u.id === currentUser?.id
+                                  ? 'Không thể tự xóa tài khoản'
+                                  : 'Xóa tài khoản',
+                              icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => setDeletingUser(u),
+                              tone: 'danger',
+                              disabled: u.id === currentUser?.id,
+                            },
+                          ]}
+                        />
                       )}
                     </TableCell>
                   </TableRow>

@@ -430,7 +430,7 @@ export function ExamSessionDetailPage() {
               Kỳ thi
             </Button>
             <Badge tone="neutral" className="font-mono">
-              #{session.numericId}
+              ID {session.numericId}
             </Badge>
             <Badge tone={sessionTone(session.status)}>
               {formatStatusLabel(session.status)}

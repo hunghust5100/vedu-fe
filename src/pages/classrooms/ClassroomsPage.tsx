@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Textarea } from '@/components/ui/Textarea';
@@ -160,7 +161,7 @@ export function ClassroomsPage() {
         joinCodeEnabled: true,
         approvalRequired: true,
       });
-      toast.success(`Đã tạo lớp học #${created.numericId}`);
+      toast.success(`Đã tạo lớp học ID ${created.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['classrooms'] });
       navigate(`/classrooms/${created.id}`);
     } catch (err) {
@@ -194,53 +195,66 @@ export function ClassroomsPage() {
         </div>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <Input
-            placeholder="Tìm tên hoặc mã lớp..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Môn học"
-            value={subject}
-            onChange={(e) => {
-              setSubject(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Khối / Lớp"
-            value={grade}
-            onChange={(e) => {
-              setGrade(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Năm học (VD: 2026-2027)"
-            value={schoolYear}
-            onChange={(e) => {
-              setSchoolYear(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as ClassroomStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="ARCHIVED">Lưu trữ</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên, mã lớp hoặc ID..."
+        filterCount={[
+          subject.trim(),
+          grade.trim(),
+          schoolYear.trim(),
+          statusFilter,
+        ].filter(Boolean).length}
+        onResetFilters={() => {
+          setSubject('');
+          setGrade('');
+          setSchoolYear('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <Input
+              placeholder="Môn học"
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Input
+              placeholder="Khối / Lớp"
+              value={grade}
+              onChange={(e) => {
+                setGrade(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Input
+              placeholder="Năm học (VD: 2026-2027)"
+              value={schoolYear}
+              onChange={(e) => {
+                setSchoolYear(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as ClassroomStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="ARCHIVED">Lưu trữ</option>
+            </Select>
+          </div>
+        }
+      />
 
       {classroomsQuery.isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -281,7 +295,7 @@ export function ClassroomsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone="neutral" className="font-mono">
-                          #{c.numericId}
+                          ID {c.numericId}
                         </Badge>
                         {c.myRole && (
                           <Badge tone={c.myRole === 'STUDENT' ? 'neutral' : 'blue'}>

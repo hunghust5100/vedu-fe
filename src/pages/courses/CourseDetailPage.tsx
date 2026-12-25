@@ -226,7 +226,7 @@ export function CourseDetailPage() {
         copyPublishedStatus: cloneCopyPublished,
       });
       setCloneOpen(false);
-      toast.success(`Đã nhân bản thành khóa học #${cloned.numericId}`);
+      toast.success(`Đã nhân bản thành khóa học ID ${cloned.numericId}`);
       navigate(`/courses/${cloned.id}`);
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -455,7 +455,7 @@ export function CourseDetailPage() {
               {classroomQuery.data?.name || 'Lớp học'}
             </Button>
             <Badge tone="neutral" className="font-mono">
-              #{course.numericId}
+              ID {course.numericId}
             </Badge>
             <Badge tone={statusTone(course.status)}>
               {formatStatusLabel(course.status)}
@@ -929,7 +929,7 @@ export function CourseDetailPage() {
             <option value="">Chọn lớp học đích</option>
             {(targetClassesQuery.data?.items ?? []).map((c) => (
               <option key={c.id} value={c.id}>
-                #{c.numericId} · {c.name}
+                ID {c.numericId} · {c.name}
               </option>
             ))}
           </Select>

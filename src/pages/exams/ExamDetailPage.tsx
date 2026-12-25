@@ -31,7 +31,6 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -262,7 +261,7 @@ export function ExamDetailPage() {
   const handleClone = async () => {
     try {
       const cloned = await examsApi.cloneExam(id);
-      toast.success(`Đã nhân bản đề #${cloned.numericId}`);
+      toast.success(`Đã nhân bản đề ID ${cloned.numericId}`);
       navigate(`/exams/${cloned.id}`);
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -560,7 +559,7 @@ export function ExamDetailPage() {
         payload,
       );
       setEditingQuestion(null);
-      toast.success(`Đã cập nhật câu hỏi #${updated.numericId}`);
+      toast.success(`Đã cập nhật câu hỏi ID ${updated.numericId}`);
       await Promise.all([
         refreshExam(),
         queryClient.invalidateQueries({ queryKey: ['questions'] }),
@@ -608,7 +607,7 @@ export function ExamDetailPage() {
         sourceMeta: editingGroup.sourceMeta,
       });
       setEditingGroup(null);
-      toast.success(`Đã cập nhật ngữ liệu nhóm #${updated.numericId}`);
+      toast.success(`Đã cập nhật ngữ liệu nhóm ID ${updated.numericId}`);
       await Promise.all([
         refreshExam(),
         queryClient.invalidateQueries({ queryKey: ['question-groups'] }),
@@ -675,7 +674,7 @@ export function ExamDetailPage() {
             Đề thi
           </Button>
           <Badge tone="neutral" className="font-mono">
-            #{exam.numericId}
+            ID {exam.numericId}
           </Badge>
           <h1 className="text-[20px] font-semibold text-[#202124] truncate">
             {exam.title}
@@ -1123,7 +1122,7 @@ export function ExamDetailPage() {
                                   <div className="flex items-center gap-2">
                                     <Badge tone="blue">Nhóm câu hỏi</Badge>
                                     <Badge tone="neutral" className="font-mono">
-                                      #{item.questionGroup.numericId}
+                                      ID {item.questionGroup.numericId}
                                     </Badge>
                                     <span className="text-[14px] font-semibold">
                                       {item.questionGroup.title ||
@@ -1495,7 +1494,7 @@ export function ExamDetailPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-[12px] font-semibold">
-                              #{q.numericId}
+                              ID {q.numericId}
                             </span>
                             <Badge tone="blue">
                               {formatQuestionType(q.type)}
@@ -1579,7 +1578,7 @@ export function ExamDetailPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-[12px] font-semibold">
-                              #{g.numericId}
+                              ID {g.numericId}
                             </span>
                             <Badge tone="blue">{g.questionCount} câu con</Badge>
                           </div>
@@ -1647,15 +1646,15 @@ export function ExamDetailPage() {
         </div>
       </Modal>
 
-      <Drawer
+      <Modal
         open={Boolean(editingQuestion)}
         onClose={() => !savingQuestion && setEditingQuestion(null)}
         title={
           editingQuestion
-            ? `Sửa câu hỏi #${editingQuestion.numericId}`
+            ? `Sửa câu hỏi ID ${editingQuestion.numericId}`
             : 'Sửa câu hỏi'
         }
-        size="xl"
+        size="2xl"
       >
         {editingQuestion && (
           <QuestionForm
@@ -1667,17 +1666,17 @@ export function ExamDetailPage() {
             onSubmit={handleUpdateQuestion}
           />
         )}
-      </Drawer>
+      </Modal>
 
-      <Drawer
+      <Modal
         open={Boolean(editingGroup)}
         onClose={() => !savingGroup && setEditingGroup(null)}
         title={
           editingGroup
-            ? `Sửa ngữ liệu nhóm #${editingGroup.numericId}`
+            ? `Sửa ngữ liệu nhóm ID ${editingGroup.numericId}`
             : 'Sửa ngữ liệu nhóm'
         }
-        size="lg"
+        size="xl"
       >
         {editingGroup && (
           <form onSubmit={handleUpdateGroup} className="space-y-4">
@@ -1715,17 +1714,17 @@ export function ExamDetailPage() {
             </div>
           </form>
         )}
-      </Drawer>
+      </Modal>
 
-      <Drawer
+      <Modal
         open={Boolean(commentQuestion)}
         onClose={() => setCommentQuestion(null)}
         title={
           commentQuestion
-            ? `Hỏi đáp Câu #${commentQuestion.numericId}`
+            ? `Hỏi đáp Câu ID ${commentQuestion.numericId}`
             : 'Hỏi đáp'
         }
-        size="lg"
+        size="xl"
       >
         {commentQuestion && (
           <QuestionCommentsPanel
@@ -1733,7 +1732,7 @@ export function ExamDetailPage() {
             questionOwnerId={commentQuestion.ownerId}
           />
         )}
-      </Drawer>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deletingSection) || Boolean(deletingItem)}

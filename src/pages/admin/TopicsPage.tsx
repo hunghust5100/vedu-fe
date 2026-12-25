@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { topicsApi } from '@/api/topics.api';
 import { TopicTreeSelect } from '@/components/content/TopicTreeSelect';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,6 +21,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -291,43 +293,36 @@ export function TopicsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
-              {node.depth < 5 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                  onClick={() =>
+            <ActionBar
+              actions={[
+                {
+                  id: 'add-child',
+                  label: 'Thêm nhánh con',
+                  icon: <Plus className="h-4 w-4" strokeWidth={1.75} />,
+                  onClick: () =>
                     openCreateModal({
                       id: node.id,
                       educationLevel: node.educationLevel,
                       subject: node.subject,
-                    })
-                  }
-                >
-                  Nhánh con
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                onClick={() => openEditModal(node.id)}
-              >
-                Sửa
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-[#C5221F] hover:bg-[#FCE8E6]"
-                icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                onClick={() =>
-                  setDeletingTopic({ id: node.id, name: node.name })
-                }
-              >
-                Xóa
-              </Button>
-            </div>
+                    }),
+                  hidden: node.depth >= 5,
+                },
+                {
+                  id: 'edit',
+                  label: 'Chỉnh sửa',
+                  icon: <Pencil className="h-4 w-4" strokeWidth={1.75} />,
+                  onClick: () => void openEditModal(node.id),
+                },
+                {
+                  id: 'delete',
+                  label: 'Xóa chuyên đề',
+                  icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                  onClick: () =>
+                    setDeletingTopic({ id: node.id, name: node.name }),
+                  tone: 'danger',
+                },
+              ]}
+            />
           </div>
 
           {hasChildren && !isCollapsed && renderTreeNodes(node.children, level + 1)}
@@ -379,52 +374,59 @@ export function TopicsPage() {
         </div>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Input
-            placeholder="Tìm tên, đường dẫn, mã..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={educationLevel}
-            onChange={(e) => {
-              setEducationLevel(e.target.value as EducationLevel | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả cấp học</option>
-            <option value="TIEU_HOC">Tiểu học</option>
-            <option value="THCS">THCS</option>
-            <option value="THPT">THPT</option>
-            <option value="DAI_HOC">Đại học</option>
-            <option value="CHUNG_CHI">Chứng chỉ</option>
-            <option value="OTHER">Khác</option>
-          </Select>
-          <Input
-            placeholder="Lọc môn học"
-            value={subject}
-            onChange={(e) => {
-              setSubject(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as TopicStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="ARCHIVED">Lưu trữ</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên, đường dẫn hoặc mã chuyên đề..."
+        filterCount={[educationLevel, subject.trim(), statusFilter].filter(Boolean).length}
+        onResetFilters={() => {
+          setEducationLevel('');
+          setSubject('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              value={educationLevel}
+              onChange={(e) => {
+                setEducationLevel(e.target.value as EducationLevel | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả cấp học</option>
+              <option value="TIEU_HOC">Tiểu học</option>
+              <option value="THCS">THCS</option>
+              <option value="THPT">THPT</option>
+              <option value="DAI_HOC">Đại học</option>
+              <option value="CHUNG_CHI">Chứng chỉ</option>
+              <option value="OTHER">Khác</option>
+            </Select>
+            <Input
+              placeholder="Lọc môn học"
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as TopicStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="ARCHIVED">Lưu trữ</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {viewMode === 'tree' ? (
@@ -478,7 +480,7 @@ export function TopicsPage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>Mã chuyên đề</TableHeaderCell>
                   <TableHeaderCell>Đường dẫn đầy đủ</TableHeaderCell>
                   <TableHeaderCell>Cấp học</TableHeaderCell>
                   <TableHeaderCell>Môn</TableHeaderCell>
@@ -511,25 +513,24 @@ export function TopicsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openEditModal(item.id)}
-                        >
-                          Sửa
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-[#C5221F] hover:bg-[#FCE8E6]"
-                          onClick={() =>
-                            setDeletingTopic({ id: item.id, name: item.name })
-                          }
-                        >
-                          Xóa
-                        </Button>
-                      </div>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'edit',
+                            label: 'Chỉnh sửa',
+                            icon: <Pencil className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void openEditModal(item.id),
+                          },
+                          {
+                            id: 'delete',
+                            label: 'Xóa chuyên đề',
+                            icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () =>
+                              setDeletingTopic({ id: item.id, name: item.name }),
+                            tone: 'danger',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

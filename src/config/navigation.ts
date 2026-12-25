@@ -11,7 +11,6 @@ import {
   HelpCircle,
   History,
   LayoutDashboard,
-  Layers,
   MessageSquare,
   ScanText,
   Tags,
@@ -88,17 +87,10 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Biên soạn',
     items: [
       {
-        id: 'questions',
-        label: 'Câu hỏi',
+        id: 'question-bank',
+        label: 'Ngân hàng câu hỏi',
         to: '/questions',
         icon: HelpCircle,
-        roles: ['ADMIN', 'TEACHER'],
-      },
-      {
-        id: 'question-groups',
-        label: 'Nhóm câu hỏi',
-        to: '/question-groups',
-        icon: Layers,
         roles: ['ADMIN', 'TEACHER'],
       },
       {

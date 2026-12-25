@@ -260,7 +260,7 @@ export function MatrixPreviewGenerateModal({
               })
             : null;
       if (!res) return;
-      toast.success(`Đã sinh đề thi nháp #${res.exam.numericId}`);
+      toast.success(`Đã sinh đề thi nháp ID ${res.exam.numericId}`);
       if (res.warnings?.length) {
         toast.warning(`Có ${res.warnings.length} cảnh báo khi sinh đề`);
       }
@@ -538,12 +538,12 @@ export function MatrixPreviewGenerateModal({
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-[#202124]">
-                                {item.displayLabel || item.displayNumber || `#${item.orderIndex + 1}`}
+                                {item.displayLabel || item.displayNumber || `${item.orderIndex + 1}`}
                               </span>
                               {item.itemKind === 'QUESTION_GROUP' && item.questionGroup ? (
                                 <>
                                   <Badge tone="blue" className="font-mono">
-                                    Nhóm #{item.questionGroup.numericId}
+                                    Nhóm ID {item.questionGroup.numericId}
                                   </Badge>
                                   <Badge tone="neutral">
                                     {item.questionGroup.childCount} câu con
@@ -560,7 +560,7 @@ export function MatrixPreviewGenerateModal({
                               ) : item.question ? (
                                 <>
                                   <Badge tone="neutral" className="font-mono">
-                                    #{item.question.numericId}
+                                    ID {item.question.numericId}
                                   </Badge>
                                   <Badge tone="blue">
                                     {formatQuestionType(item.question.type)}

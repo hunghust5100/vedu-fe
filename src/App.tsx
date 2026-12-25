@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/components/routing/AuthGuard';
 import { RoleGuard } from '@/components/routing/RoleGuard';
@@ -32,8 +32,7 @@ import { InboxPage } from '@/pages/inbox/InboxPage';
 import { OcrPage } from '@/pages/ocr/OcrPage';
 import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { QuestionGroupDetailPage } from '@/pages/question-groups/QuestionGroupDetailPage';
-import { QuestionGroupsPage } from '@/pages/question-groups/QuestionGroupsPage';
-import { QuestionsPage } from '@/pages/questions/QuestionsPage';
+import { QuestionBankPage } from '@/pages/questions/QuestionBankPage';
 
 export function App() {
   return (
@@ -87,17 +86,13 @@ export function App() {
             path="/questions"
             element={
               <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
-                <QuestionsPage />
+                <QuestionBankPage />
               </RoleGuard>
             }
           />
           <Route
             path="/question-groups"
-            element={
-              <RoleGuard allowedRoles={['ADMIN', 'TEACHER']}>
-                <QuestionGroupsPage />
-              </RoleGuard>
-            }
+            element={<Navigate to="/questions?tab=groups" replace />}
           />
           <Route
             path="/question-groups/:id"

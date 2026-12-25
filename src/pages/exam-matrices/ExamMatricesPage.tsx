@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { examMatricesApi } from '@/api/examMatrices.api';
 import { MatrixPreviewGenerateModal } from '@/components/matrix/MatrixPreviewGenerateModal';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -61,7 +63,6 @@ export function ExamMatricesPage() {
   const user = useAuthStore((s) => s.user);
 
   const [keyword, setKeyword] = useState('');
-  const [numericIdText, setNumericIdText] = useState('');
   const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState('');
   const [statusFilter, setStatusFilter] = useState<ExamMatrixStatus | ''>('');
@@ -76,10 +77,12 @@ export function ExamMatricesPage() {
     useState<ExamMatrixSummaryResponse | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
-  const parsedNumericId =
-    numericIdText.trim() && !Number.isNaN(Number(numericIdText.trim()))
-      ? Number(numericIdText.trim())
-      : undefined;
+  const filterCount = [
+    subject.trim(),
+    grade.trim(),
+    statusFilter,
+    visibilityFilter,
+  ].filter(Boolean).length;
 
   const bankSummaryQuery = useQuery({
     queryKey: ['exam-matrices', 'bank-summary', subject, grade, bankScope],
@@ -95,7 +98,6 @@ export function ExamMatricesPage() {
     queryKey: [
       'exam-matrices',
       keyword,
-      parsedNumericId ?? '',
       subject,
       grade,
       statusFilter,
@@ -105,7 +107,6 @@ export function ExamMatricesPage() {
     queryFn: () =>
       examMatricesApi.searchMatrices({
         keyword: keyword.trim() || undefined,
-        numericId: parsedNumericId,
         subject: subject.trim() || undefined,
         grade: grade.trim() || undefined,
         status: statusFilter,
@@ -119,17 +120,17 @@ export function ExamMatricesPage() {
 
   const handleCopyNumber = async (numericId: number) => {
     try {
-      await navigator.clipboard.writeText(`#${numericId}`);
+      await navigator.clipboard.writeText(`${numericId}`);
     } catch {
       // ignore headless fallback
     }
-    toast.info(`Đã sao chép #${numericId}`);
+    toast.info(`Đã sao chép ID ${numericId}`);
   };
 
   const handleClone = async (matrixId: string) => {
     try {
       const cloned = await examMatricesApi.cloneMatrix(matrixId);
-      toast.success(`Đã nhân bản thành mẫu #${cloned.numericId}`);
+      toast.success(`Đã nhân bản thành mẫu ID ${cloned.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['exam-matrices'] });
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -250,66 +251,64 @@ export function ExamMatricesPage() {
       </div>
 
       {/* Filters */}
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <Input
-            placeholder="Tìm tiêu đề..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Mã #ID"
-            type="number"
-            min="1"
-            value={numericIdText}
-            onChange={(e) => {
-              setNumericIdText(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Môn học"
-            value={subject}
-            onChange={(e) => {
-              setSubject(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Khối / Lớp"
-            value={grade}
-            onChange={(e) => {
-              setGrade(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as ExamMatrixStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="ARCHIVED">Lưu trữ</option>
-          </Select>
-          <Select
-            value={visibilityFilter}
-            onChange={(e) => {
-              setVisibilityFilter(e.target.value as ContentVisibility | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả hiển thị</option>
-            <option value="PRIVATE">Riêng tư</option>
-            <option value="PUBLIC">Công khai</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tiêu đề, mô tả hoặc ID..."
+        filterCount={filterCount}
+        onResetFilters={() => {
+          setSubject('');
+          setGrade('');
+          setStatusFilter('');
+          setVisibilityFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <Input
+              placeholder="Môn học"
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Input
+              placeholder="Khối / Lớp"
+              value={grade}
+              onChange={(e) => {
+                setGrade(e.target.value);
+                setPage(0);
+              }}
+            />
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as ExamMatrixStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="ARCHIVED">Lưu trữ</option>
+            </Select>
+            <Select
+              value={visibilityFilter}
+              onChange={(e) => {
+                setVisibilityFilter(e.target.value as ContentVisibility | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả hiển thị</option>
+              <option value="PRIVATE">Riêng tư</option>
+              <option value="PUBLIC">Công khai</option>
+            </Select>
+          </div>
+        }
+      />
 
       {/* Table */}
       <Card className="overflow-hidden">
@@ -344,7 +343,7 @@ export function ExamMatricesPage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>ID</TableHeaderCell>
                   <TableHeaderCell>Tiêu đề</TableHeaderCell>
                   <TableHeaderCell>Môn / Khối</TableHeaderCell>
                   <TableHeaderCell>Cấu trúc dự kiến</TableHeaderCell>
@@ -377,7 +376,7 @@ export function ExamMatricesPage() {
                           }}
                           className="inline-flex items-center gap-1 rounded-[4px] bg-[#F1F3F4] px-1.5 py-0.5 font-mono text-[12px] hover:bg-[#E8F0FE] hover:text-[#1A73E8] cursor-pointer"
                         >
-                          #{m.numericId}
+                          {m.numericId}
                           <Copy className="h-3 w-3" strokeWidth={1.75} />
                         </button>
                       </TableCell>
@@ -416,48 +415,37 @@ export function ExamMatricesPage() {
                         {formatDateTime(m.updatedAt)}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
-                        <div
-                          className="inline-flex items-center gap-0.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Button
-                            size="sm"
-                            variant="soft"
-                            icon={<Play className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => setGeneratingMatrix(m)}
-                          >
-                            Sinh đề
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title="Mở / Sửa"
-                            aria-label="Mở / Sửa"
-                            className="px-2"
-                            icon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => navigate(`/exam-matrices/${m.id}`)}
-                          />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title="Nhân bản"
-                            aria-label="Nhân bản"
-                            className="px-2"
-                            icon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => handleClone(m.id)}
-                          />
-                          {canDelete && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Xóa"
-                              aria-label="Xóa"
-                              className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                              icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => setDeletingMatrix(m)}
-                            />
-                          )}
-                        </div>
+                        <ActionBar
+                          actions={[
+                            {
+                              id: 'generate',
+                              label: 'Sinh đề thi',
+                              icon: <Play className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => setGeneratingMatrix(m),
+                              tone: 'primary',
+                            },
+                            {
+                              id: 'edit',
+                              label: 'Mở / Sửa ma trận',
+                              icon: <Pencil className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => navigate(`/exam-matrices/${m.id}`),
+                            },
+                            {
+                              id: 'clone',
+                              label: 'Nhân bản',
+                              icon: <Copy className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => void handleClone(m.id),
+                            },
+                            {
+                              id: 'delete',
+                              label: 'Xóa mẫu ma trận',
+                              icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => setDeletingMatrix(m),
+                              tone: 'danger',
+                              hidden: !canDelete,
+                            },
+                          ]}
+                        />
                       </TableCell>
                     </TableRow>
                   );

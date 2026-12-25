@@ -496,7 +496,7 @@ export function AttemptTakePage() {
             </h1>
           </div>
           <div className="text-[11px] text-[#5F6368]">
-            Lượt #{paper.attemptNumber} · Đã làm {answeredCount}/
+            Lượt {paper.attemptNumber} · Đã làm {answeredCount}/
             {flatQuestions.length} câu
             {saveState === 'saving' && ' · Đang lưu...'}
             {saveState === 'saved' && lastSavedAt && ` · Đã lưu ${lastSavedAt}`}
@@ -619,7 +619,7 @@ export function AttemptTakePage() {
                       <Card className="p-4 bg-white border-[#AECBFA] space-y-2">
                         <div className="text-[14px] font-semibold text-[#1A73E8]">
                           {g.label ? `${g.label} · ` : ''}
-                          {g.title || `Nhóm câu hỏi #${g.numericId}`}
+                          {g.title || `Nhóm câu hỏi ID ${g.numericId}`}
                         </div>
                         {g.introduction && g.introduction.length > 0 && (
                           <ContentBlocksRenderer blocks={g.introduction} />

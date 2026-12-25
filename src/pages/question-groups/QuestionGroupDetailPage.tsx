@@ -23,7 +23,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Drawer } from '@/components/ui/Drawer';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -242,7 +241,7 @@ export function QuestionGroupDetailPage() {
         payload,
       );
       setEditingQuestion(null);
-      toast.success(`Đã cập nhật câu hỏi #${updated.numericId}`);
+      toast.success(`Đã cập nhật câu hỏi ID ${updated.numericId}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['question-group', id] }),
         queryClient.invalidateQueries({ queryKey: ['questions'] }),
@@ -303,12 +302,12 @@ export function QuestionGroupDetailPage() {
             variant="ghost"
             size="sm"
             icon={<ArrowLeft className="h-4 w-4" strokeWidth={1.75} />}
-            onClick={() => navigate('/question-groups')}
+            onClick={() => navigate('/questions?tab=groups')}
           >
-            Nhóm câu hỏi
+            Ngân hàng câu hỏi
           </Button>
           <Badge tone="neutral" className="font-mono">
-            #{group.numericId}
+            ID {group.numericId}
           </Badge>
           <h1 className="text-[20px] font-semibold text-[#202124]">
             {group.title || group.label || 'Chi tiết nhóm'}
@@ -566,7 +565,7 @@ export function QuestionGroupDetailPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-[12px] font-semibold">
-                              #{q.numericId}
+                              ID {q.numericId}
                             </span>
                             <Badge tone="blue">
                               {formatQuestionType(q.type)}
@@ -613,15 +612,15 @@ export function QuestionGroupDetailPage() {
         </div>
       </Modal>
 
-      <Drawer
+      <Modal
         open={Boolean(editingQuestion)}
         onClose={() => !savingChildQuestion && setEditingQuestion(null)}
         title={
           editingQuestion
-            ? `Sửa câu hỏi #${editingQuestion.numericId}`
+            ? `Sửa câu hỏi ID ${editingQuestion.numericId}`
             : 'Sửa câu hỏi'
         }
-        size="xl"
+        size="2xl"
       >
         {editingQuestion && (
           <QuestionForm
@@ -633,7 +632,7 @@ export function QuestionGroupDetailPage() {
             onSubmit={handleUpdateChildQuestion}
           />
         )}
-      </Drawer>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(removingQuestionId)}

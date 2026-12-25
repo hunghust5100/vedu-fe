@@ -46,6 +46,16 @@ export const questionsApi = {
     return res.data.data;
   },
 
+  async searchQuestionsDetailed(
+    params: QuestionSearchParams & { resolveMediaUrls?: boolean } = {},
+  ): Promise<PageResponse<QuestionResponse>> {
+    const res = await http.get<ApiResponse<PageResponse<QuestionResponse>>>(
+      '/questions/detailed',
+      { params: compactParams({ resolveMediaUrls: true, ...params }) },
+    );
+    return res.data.data;
+  },
+
   async getQuestion(id: string, resolveMediaUrls = true): Promise<QuestionResponse> {
     const res = await http.get<ApiResponse<QuestionResponse>>(`/questions/${id}`, {
       params: { resolveMediaUrls },

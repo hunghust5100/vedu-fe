@@ -114,7 +114,7 @@ export function AttemptResultPage() {
             Lịch sử làm bài
           </Button>
           <Badge tone="neutral" className="font-mono">
-            #{result.numericId}
+            ID {result.numericId}
           </Badge>
           <Badge tone={result.mode === 'PRACTICE' ? 'blue' : 'warning'}>
             {result.mode === 'PRACTICE' ? 'Luyện tập' : 'Thi chính thức'}
@@ -138,7 +138,7 @@ export function AttemptResultPage() {
           {result.title}
         </h1>
         <p className="text-[13px] text-[#5F6368]">
-          Lượt #{result.attemptNumber} · Nộp lúc{' '}
+          Lượt {result.attemptNumber} · Nộp lúc{' '}
           {formatDateTime(result.submittedAt)} · Thời gian làm:{' '}
           {formatSeconds(result.durationSeconds)}
         </p>
@@ -258,7 +258,7 @@ export function AttemptResultPage() {
                   {ans.rubricScores.map((r) => (
                     <div key={r.rubricIndex} className="flex justify-between gap-2">
                       <span className="text-[#5F6368]">
-                        Tiêu chí #{r.rubricIndex + 1}
+                        Tiêu chí {r.rubricIndex + 1}
                         {r.comment ? ` — ${r.comment}` : ''}
                       </span>
                       <span className="font-semibold tabular-nums">

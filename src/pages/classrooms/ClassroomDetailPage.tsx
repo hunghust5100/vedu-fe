@@ -369,7 +369,7 @@ export function ClassroomDetailPage() {
       });
       setCourseModalOpen(false);
       setCourseForm({ title: '', description: '' });
-      toast.success(`Đã tạo khóa học #${created.numericId}`);
+      toast.success(`Đã tạo khóa học ID ${created.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['classroom', id, 'courses'] });
       navigate(`/courses/${created.id}`);
     } catch (err) {
@@ -420,7 +420,7 @@ export function ClassroomDetailPage() {
         copyPublishedStatus: cloneCopyPublished,
       });
       setCloneSource(null);
-      toast.success(`Đã nhân bản khóa học #${cloned.numericId}`);
+      toast.success(`Đã nhân bản khóa học ID ${cloned.numericId}`);
       await queryClient.invalidateQueries({
         queryKey: ['classroom', cloneTargetClassId, 'courses'],
       });
@@ -536,7 +536,7 @@ export function ClassroomDetailPage() {
               Lớp học
             </Button>
             <Badge tone="neutral" className="font-mono">
-              #{classroom.numericId}
+              ID {classroom.numericId}
             </Badge>
             <Badge tone={classroom.status === 'ACTIVE' ? 'success' : 'neutral'}>
               {formatStatusLabel(classroom.status)}
@@ -760,7 +760,7 @@ export function ClassroomDetailPage() {
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone="neutral" className="font-mono">
-                        #{course.numericId}
+                        ID {course.numericId}
                       </Badge>
                       <Badge tone={courseTone(course.status)}>
                         {formatStatusLabel(course.status)}
@@ -897,7 +897,7 @@ export function ClassroomDetailPage() {
               <TableContainer>
                 <TableHead>
                   <tr>
-                    <TableHeaderCell>Mã</TableHeaderCell>
+                    <TableHeaderCell>ID</TableHeaderCell>
                     <TableHeaderCell>Kỳ thi</TableHeaderCell>
                     <TableHeaderCell>Thời lượng</TableHeaderCell>
                     <TableHeaderCell>Lịch mở / đóng</TableHeaderCell>
@@ -912,7 +912,7 @@ export function ClassroomDetailPage() {
                       onClick={() => navigate(`/exam-sessions/${s.id}`)}
                     >
                       <TableCell className="font-mono text-[12px]">
-                        #{s.numericId}
+                        {s.numericId}
                       </TableCell>
                       <TableCell className="font-medium text-[#202124]">
                         {s.title}
@@ -978,7 +978,7 @@ export function ClassroomDetailPage() {
                         key={col.examSessionId}
                         className="text-right whitespace-nowrap"
                       >
-                        <div>#{col.numericId} · {col.title}</div>
+                        <div>ID {col.numericId} · {col.title}</div>
                         <div className="text-[10px] font-normal text-[#5F6368]">
                           /{col.maxScore}đ · {col.scoreAggregation}
                         </div>
@@ -1388,7 +1388,7 @@ export function ClassroomDetailPage() {
             <option value="">Chọn lớp học đích</option>
             {(targetClassesQuery.data?.items ?? []).map((c) => (
               <option key={c.id} value={c.id}>
-                #{c.numericId} · {c.name}
+                ID {c.numericId} · {c.name}
               </option>
             ))}
           </Select>

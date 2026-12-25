@@ -118,13 +118,13 @@ function AnswerGradeForm({
         const r = rubricScores[i];
         const raw = r?.awardedPoints ?? '';
         if (raw.trim() === '') {
-          toast.warning(`Vui lòng nhập điểm cho tiêu chí #${i + 1}`);
+          toast.warning(`Vui lòng nhập điểm cho tiêu chí ${i + 1}`);
           return;
         }
         const n = Number(raw);
         const maxCrit = rubricItems[i].points ?? answer.maxPoints;
         if (!Number.isFinite(n) || n < 0 || n > maxCrit) {
-          toast.warning(`Điểm tiêu chí #${i + 1} phải trong khoảng 0 đến ${maxCrit}`);
+          toast.warning(`Điểm tiêu chí ${i + 1} phải trong khoảng 0 đến ${maxCrit}`);
           return;
         }
         sum += n;
@@ -260,7 +260,7 @@ function AnswerGradeForm({
                     icon={<Paperclip className="h-3.5 w-3.5" strokeWidth={1.75} />}
                     onClick={() => void handleOpenAttachment(fid)}
                   >
-                    Tệp #{i + 1}
+                    Tệp {i + 1}
                   </Button>
                 ))}
               </div>
@@ -479,7 +479,7 @@ export function GradingAttemptPage() {
               Hàng đợi chấm
             </Button>
             <Badge tone="neutral" className="font-mono">
-              #{detail.numericId}
+              ID {detail.numericId}
             </Badge>
             <Badge tone="blue">{formatStatusLabel(detail.gradingStatus)}</Badge>
           </div>
@@ -487,7 +487,7 @@ export function GradingAttemptPage() {
             {detail.examTitle} — {detail.studentName}
           </h1>
           <p className="text-[13px] text-[#5F6368]">
-            {detail.studentEmail} · Lượt #{detail.attemptNumber} · Nộp lúc{' '}
+            {detail.studentEmail} · Lượt {detail.attemptNumber} · Nộp lúc{' '}
             {formatDateTime(detail.submittedAt)}
           </p>
         </div>

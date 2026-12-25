@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { History } from 'lucide-react';
+import { Eye, History, Play } from 'lucide-react';
 import { attemptsApi } from '@/api/attempts.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -62,35 +63,47 @@ export function MyAttemptsPage() {
         </h1>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-[520px]">
-          <Select
-            value={modeFilter}
-            onChange={(e) => {
-              setModeFilter(e.target.value as AttemptMode | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả chế độ</option>
-            <option value="EXAM_SESSION">Thi chính thức</option>
-            <option value="PRACTICE">Luyện tập</option>
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as AttemptStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="IN_PROGRESS">Đang làm</option>
-            <option value="SUBMITTED">Đã nộp</option>
-            <option value="AUTO_GRADED">Đã tự chấm</option>
-            <option value="PENDING_MANUAL_GRADING">Chờ chấm tự luận</option>
-            <option value="GRADED">Đã chấm</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value=""
+        onChange={() => {}}
+        hideSearch
+        defaultFiltersOpen
+        filterCount={[modeFilter, statusFilter].filter(Boolean).length}
+        onResetFilters={() => {
+          setModeFilter('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-[520px]">
+            <Select
+              value={modeFilter}
+              onChange={(e) => {
+                setModeFilter(e.target.value as AttemptMode | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả chế độ</option>
+              <option value="EXAM_SESSION">Thi chính thức</option>
+              <option value="PRACTICE">Luyện tập</option>
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as AttemptStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="IN_PROGRESS">Đang làm</option>
+              <option value="SUBMITTED">Đã nộp</option>
+              <option value="AUTO_GRADED">Đã tự chấm</option>
+              <option value="PENDING_MANUAL_GRADING">Chờ chấm tự luận</option>
+              <option value="GRADED">Đã chấm</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {query.isLoading ? (
@@ -113,7 +126,7 @@ export function MyAttemptsPage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>ID</TableHeaderCell>
                   <TableHeaderCell>Đề thi / Kỳ thi</TableHeaderCell>
                   <TableHeaderCell>Chế độ</TableHeaderCell>
                   <TableHeaderCell>Lượt</TableHeaderCell>
@@ -127,7 +140,7 @@ export function MyAttemptsPage() {
                 {query.data.items.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell className="font-mono text-[12px]">
-                      #{a.numericId}
+                      {a.numericId}
                     </TableCell>
                     <TableCell className="max-w-[280px] truncate font-medium text-[#202124]">
                       {a.examTitle}
@@ -138,7 +151,7 @@ export function MyAttemptsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      #{a.attemptNumber}
+                      {a.attemptNumber}
                     </TableCell>
                     <TableCell className="tabular-nums font-medium">
                       {a.totalScore !== null ? `${a.totalScore} / ${a.maxScore}` : '—'}
@@ -152,23 +165,25 @@ export function MyAttemptsPage() {
                       {formatDateTime(a.startedAt)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      {a.status === 'IN_PROGRESS' ? (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => navigate(`/attempts/${a.id}/take`)}
-                        >
-                          Tiếp tục làm
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="soft"
-                          onClick={() => navigate(`/attempts/${a.id}/result`)}
-                        >
-                          Xem kết quả
-                        </Button>
-                      )}
+                      <ActionBar
+                        actions={[
+                          a.status === 'IN_PROGRESS'
+                            ? {
+                                id: 'continue',
+                                label: 'Tiếp tục làm bài',
+                                icon: <Play className="h-4 w-4" strokeWidth={1.75} />,
+                                onClick: () => navigate(`/attempts/${a.id}/take`),
+                                tone: 'primary',
+                              }
+                            : {
+                                id: 'result',
+                                label: 'Xem kết quả',
+                                icon: <Eye className="h-4 w-4" strokeWidth={1.75} />,
+                                onClick: () => navigate(`/attempts/${a.id}/result`),
+                                tone: 'primary',
+                              },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

@@ -119,8 +119,8 @@ export function DashboardPage() {
 
   const handleCopyNumber = async (numericId: number) => {
     try {
-      await navigator.clipboard.writeText(`#${numericId}`);
-      toast.info(`Đã sao chép #${numericId}`);
+      await navigator.clipboard.writeText(`${numericId}`);
+      toast.info(`Đã sao chép ID ${numericId}`);
     } catch {
       toast.error('Không thể sao chép vào clipboard');
     }
@@ -523,7 +523,7 @@ export function DashboardPage() {
           <TableContainer>
             <TableHead>
               <tr>
-                <TableHeaderCell>Mã</TableHeaderCell>
+                <TableHeaderCell>ID</TableHeaderCell>
                 <TableHeaderCell>Tiêu đề</TableHeaderCell>
                 <TableHeaderCell>Môn</TableHeaderCell>
                 <TableHeaderCell>Số câu</TableHeaderCell>
@@ -546,7 +546,7 @@ export function DashboardPage() {
                       }}
                       className="inline-flex items-center gap-1 rounded-[4px] bg-[#F1F3F4] px-1.5 py-0.5 font-mono text-[12px] text-[#202124] hover:bg-[#E8F0FE] hover:text-[#1A73E8] cursor-pointer"
                     >
-                      #{exam.numericId}
+                      {exam.numericId}
                       <Copy className="h-3 w-3" strokeWidth={1.75} />
                     </button>
                   </TableCell>

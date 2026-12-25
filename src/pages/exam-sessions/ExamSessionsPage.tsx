@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardCheck, Lock, Plus } from 'lucide-react';
+import { ClipboardCheck, Eye, Lock, Play, Plus } from 'lucide-react';
 import { classroomsApi } from '@/api/classrooms.api';
 import { coursesApi } from '@/api/courses.api';
 import { examsApi } from '@/api/exams.api';
 import { examSessionsApi } from '@/api/examSessions.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +15,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -239,7 +241,7 @@ export function ExamSessionsPage() {
         },
       });
       setCreateOpen(false);
-      toast.success(`Đã tạo kỳ thi #${created.numericId}`);
+      toast.success(`Đã tạo kỳ thi ID ${created.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['exam-sessions'] });
       navigate(`/exam-sessions/${created.id}`);
     } catch (err) {
@@ -266,45 +268,51 @@ export function ExamSessionsPage() {
         )}
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input
-            placeholder="Tìm tên kỳ thi..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={scopeFilter}
-            onChange={(e) => {
-              setScopeFilter(e.target.value as ExamSessionScopeType | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả phạm vi</option>
-            <option value="PUBLIC">Công khai</option>
-            <option value="CLASSROOM">Theo lớp học</option>
-            <option value="COURSE">Theo khóa học</option>
-            <option value="LESSON">Theo bài học</option>
-            <option value="ASSIGNED_USERS">Giao đích danh</option>
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as ExamSessionStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="DRAFT">Bản nháp</option>
-            <option value="PUBLISHED">Đang mở / Đã xuất bản</option>
-            <option value="CLOSED">Đã đóng</option>
-            <option value="ARCHIVED">Lưu trữ</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên kỳ thi hoặc ID..."
+        filterCount={[scopeFilter, statusFilter].filter(Boolean).length}
+        onResetFilters={() => {
+          setScopeFilter('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              value={scopeFilter}
+              onChange={(e) => {
+                setScopeFilter(e.target.value as ExamSessionScopeType | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả phạm vi</option>
+              <option value="PUBLIC">Công khai</option>
+              <option value="CLASSROOM">Theo lớp học</option>
+              <option value="COURSE">Theo khóa học</option>
+              <option value="LESSON">Theo bài học</option>
+              <option value="ASSIGNED_USERS">Giao đích danh</option>
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as ExamSessionStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="DRAFT">Bản nháp</option>
+              <option value="PUBLISHED">Đang mở / Đã xuất bản</option>
+              <option value="CLOSED">Đã đóng</option>
+              <option value="ARCHIVED">Lưu trữ</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {sessionsQuery.isLoading ? (
@@ -327,7 +335,7 @@ export function ExamSessionsPage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>ID</TableHeaderCell>
                   <TableHeaderCell>Kỳ thi</TableHeaderCell>
                   <TableHeaderCell>Phạm vi</TableHeaderCell>
                   <TableHeaderCell>Lịch mở / đóng</TableHeaderCell>
@@ -343,7 +351,7 @@ export function ExamSessionsPage() {
                     onClick={() => navigate(`/exam-sessions/${s.id}`)}
                   >
                     <TableCell className="font-mono text-[12px]">
-                      #{s.numericId}
+                      {s.numericId}
                     </TableCell>
                     <TableCell className="max-w-[260px]">
                       <div className="flex items-center gap-1.5 font-medium text-[#202124] truncate">
@@ -381,16 +389,21 @@ export function ExamSessionsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/exam-sessions/${s.id}`);
-                        }}
-                      >
-                        {canCreate ? 'Quản lý' : 'Vào thi'}
-                      </Button>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'open',
+                            label: canCreate ? 'Quản lý kỳ thi' : 'Vào thi',
+                            icon: canCreate ? (
+                              <Eye className="h-4 w-4" strokeWidth={1.75} />
+                            ) : (
+                              <Play className="h-4 w-4" strokeWidth={1.75} />
+                            ),
+                            onClick: () => navigate(`/exam-sessions/${s.id}`),
+                            tone: 'primary',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -428,7 +441,7 @@ export function ExamSessionsPage() {
                 <option value="">Chọn đề thi...</option>
                 {(examsQuery.data?.items ?? []).map((ex) => (
                   <option key={ex.id} value={ex.id}>
-                    #{ex.numericId} · {ex.title} ({ex.totalQuestions} câu)
+                    ID {ex.numericId} · {ex.title} ({ex.totalQuestions} câu)
                   </option>
                 ))}
               </Select>
@@ -478,7 +491,7 @@ export function ExamSessionsPage() {
                   <option value="">Chọn lớp học...</option>
                   {(classroomsQuery.data?.items ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
-                      #{c.numericId} · {c.name}
+                      ID {c.numericId} · {c.name}
                     </option>
                   ))}
                 </Select>
@@ -500,7 +513,7 @@ export function ExamSessionsPage() {
                 <option value="">Chọn khóa học...</option>
                 {(coursesQuery.data ?? []).map((course) => (
                   <option key={course.id} value={course.id}>
-                    #{course.numericId} · {course.title}
+                    ID {course.numericId} · {course.title}
                   </option>
                 ))}
               </Select>

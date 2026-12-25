@@ -485,7 +485,7 @@ export function InteractiveQuestionCard({
                     className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] px-2.5 py-1 text-[12px]"
                   >
                     <Paperclip className="h-3.5 w-3.5 text-[#5F6368]" strokeWidth={1.75} />
-                    <span>{fileNames[fid] || `Tệp đính kèm #${i + 1}`}</span>
+                    <span>{fileNames[fid] || `Tệp đính kèm ${i + 1}`}</span>
                     {!disabled && (
                       <button
                         type="button"

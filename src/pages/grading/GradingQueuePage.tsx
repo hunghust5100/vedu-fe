@@ -5,12 +5,13 @@ import { CheckSquare } from 'lucide-react';
 import { classroomsApi } from '@/api/classrooms.api';
 import { examSessionsApi } from '@/api/examSessions.api';
 import { gradingApi } from '@/api/grading.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -80,51 +81,68 @@ export function GradingQueuePage() {
         </h1>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Select
-            value={classroomId}
-            onChange={(e) => {
-              setClassroomId(e.target.value);
-              setExamSessionId('');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả lớp học</option>
-            {(classroomsQuery.data?.items ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.numericId} · {c.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            value={examSessionId}
-            onChange={(e) => {
-              setExamSessionId(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả kỳ thi</option>
-            {(sessionsQuery.data?.items ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                #{s.numericId} · {s.title}
-              </option>
-            ))}
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as AttemptStatus);
-              setPage(0);
-            }}
-          >
-            <option value="PENDING_MANUAL_GRADING">Chờ chấm tự luận</option>
-            <option value="GRADED">Đã chấm xong</option>
-            <option value="AUTO_GRADED">Đã tự chấm</option>
-            <option value="SUBMITTED">Đã nộp</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value=""
+        onChange={() => {}}
+        hideSearch
+        defaultFiltersOpen
+        filterCount={[
+          classroomId,
+          examSessionId,
+          statusFilter !== 'PENDING_MANUAL_GRADING' ? statusFilter : '',
+        ].filter(Boolean).length}
+        onResetFilters={() => {
+          setClassroomId('');
+          setExamSessionId('');
+          setStatusFilter('PENDING_MANUAL_GRADING');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              value={classroomId}
+              onChange={(e) => {
+                setClassroomId(e.target.value);
+                setExamSessionId('');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả lớp học</option>
+              {(classroomsQuery.data?.items ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  ID {c.numericId} · {c.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={examSessionId}
+              onChange={(e) => {
+                setExamSessionId(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả kỳ thi</option>
+              {(sessionsQuery.data?.items ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  ID {s.numericId} · {s.title}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as AttemptStatus);
+                setPage(0);
+              }}
+            >
+              <option value="PENDING_MANUAL_GRADING">Chờ chấm tự luận</option>
+              <option value="GRADED">Đã chấm xong</option>
+              <option value="AUTO_GRADED">Đã tự chấm</option>
+              <option value="SUBMITTED">Đã nộp</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {queueQuery.isLoading ? (
@@ -147,7 +165,7 @@ export function GradingQueuePage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>ID</TableHeaderCell>
                   <TableHeaderCell>Kỳ thi</TableHeaderCell>
                   <TableHeaderCell>Học sinh</TableHeaderCell>
                   <TableHeaderCell>Lượt</TableHeaderCell>
@@ -164,7 +182,7 @@ export function GradingQueuePage() {
                     onClick={() => navigate(`/grading/attempts/${item.attemptId}`)}
                   >
                     <TableCell className="font-mono text-[12px]">
-                      #{item.numericId}
+                      {item.numericId}
                     </TableCell>
                     <TableCell className="max-w-[240px] truncate font-medium text-[#202124]">
                       {item.sessionTitle}
@@ -178,7 +196,7 @@ export function GradingQueuePage() {
                       </div>
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      #{item.attemptNumber}
+                      {item.attemptNumber}
                     </TableCell>
                     <TableCell className="text-[12px] tabular-nums whitespace-nowrap">
                       <span className="text-[#5F6368]">
@@ -197,16 +215,18 @@ export function GradingQueuePage() {
                       {formatDateTime(item.submittedAt)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/grading/attempts/${item.attemptId}`);
-                        }}
-                      >
-                        Chấm bài
-                      </Button>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'grade',
+                            label: 'Chấm bài',
+                            icon: <CheckSquare className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () =>
+                              navigate(`/grading/attempts/${item.attemptId}`),
+                            tone: 'primary',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

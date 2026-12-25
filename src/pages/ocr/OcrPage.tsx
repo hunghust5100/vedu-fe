@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { filesApi } from '@/api/files.api';
 import { ocrApi } from '@/api/ocr.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -20,6 +21,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -238,7 +240,7 @@ export function OcrPage() {
         gradeOverride: importGrade.trim() || null,
         visibility: importVisibility,
       });
-      toast.success(`Đã tạo đề thi #${exam.numericId}`);
+      toast.success(`Đã tạo đề thi ID ${exam.numericId}`);
       await queryClient.invalidateQueries({ queryKey: ['ocr', 'jobs'] });
       await queryClient.invalidateQueries({ queryKey: ['exams'] });
       await queryClient.invalidateQueries({ queryKey: ['overview'] });
@@ -408,31 +410,36 @@ export function OcrPage() {
         </form>
       </Card>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            placeholder="Tìm tên tệp PDF..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as OcrJobStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="QUEUED">Chờ xử lý</option>
-            <option value="RUNNING">Đang chạy</option>
-            <option value="SUCCEEDED">Hoàn tất</option>
-            <option value="FAILED">Lỗi</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên tệp PDF..."
+        filterCount={statusFilter ? 1 : 0}
+        onResetFilters={() => {
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="max-w-[260px]">
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as OcrJobStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="QUEUED">Chờ xử lý</option>
+              <option value="RUNNING">Đang chạy</option>
+              <option value="SUCCEEDED">Hoàn tất</option>
+              <option value="FAILED">Lỗi</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {jobsQuery.isLoading ? (
@@ -528,35 +535,38 @@ export function OcrPage() {
                       {formatDateTime(job.createdAt)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-0.5">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                          onClick={() => openDetail(job.id)}
-                        >
-                          Chi tiết
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title="Đồng bộ"
-                          aria-label="Đồng bộ"
-                          className="px-2"
-                          loading={syncingId === job.id}
-                          icon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                          onClick={() => handleSync(job.id)}
-                        />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title="Xóa"
-                          aria-label="Xóa"
-                          className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                          icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                          onClick={() => setDeletingJob(job)}
-                        />
-                      </div>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'detail',
+                            label: 'Chi tiết',
+                            icon: <Eye className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void openDetail(job.id),
+                            tone: 'primary',
+                          },
+                          {
+                            id: 'sync',
+                            label: 'Đồng bộ trạng thái',
+                            icon: <RefreshCw className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void handleSync(job.id),
+                            loading: syncingId === job.id,
+                          },
+                          {
+                            id: 'open-exam',
+                            label: 'Mở đề thi',
+                            icon: <ExternalLink className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => navigate(`/exams/${job.importedExamId}`),
+                            hidden: !job.importedExamId,
+                          },
+                          {
+                            id: 'delete',
+                            label: 'Xóa lịch sử',
+                            icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => setDeletingJob(job),
+                            tone: 'danger',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

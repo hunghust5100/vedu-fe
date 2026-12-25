@@ -64,7 +64,7 @@ export function QuestionRenderer({
               </span>
             )}
             <Badge tone="neutral" className="font-mono">
-              #{question.numericId}
+              ID {question.numericId}
             </Badge>
             <Badge tone="blue">{formatQuestionType(question.type)}</Badge>
             {question.difficultyLevel && (

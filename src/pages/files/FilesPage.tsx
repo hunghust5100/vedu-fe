@@ -8,15 +8,16 @@ import {
   type FileStatus,
   type FileVisibility,
 } from '@/api/files.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -178,60 +179,71 @@ export function FilesPage() {
         </Button>
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Input
-            placeholder="Tìm tên tệp..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Select
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value as FileCategory | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả loại tệp</option>
-            <option value="MEDIA_IMAGE">Ảnh nội dung</option>
-            <option value="MEDIA_AUDIO">Âm thanh</option>
-            <option value="MEDIA_VIDEO">Video</option>
-            <option value="EXAM_DOCUMENT">PDF Đề thi</option>
-            <option value="OCR_IMAGE">Ảnh trích xuất đề</option>
-            <option value="COMMENT_ATTACHMENT">Ảnh bình luận</option>
-            <option value="USER_AVATAR">Ảnh đại diện</option>
-            <option value="ATTACHMENT">Tài liệu</option>
-            <option value="LESSON_MATERIAL">Tài liệu bài học</option>
-            <option value="SUBMISSION_ATTACHMENT">Tệp bài làm</option>
-          </Select>
-          <Select
-            value={visibilityFilter}
-            onChange={(e) => {
-              setVisibilityFilter(e.target.value as FileVisibility | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả hiển thị</option>
-            <option value="PUBLIC">Công khai</option>
-            <option value="PRIVATE">Riêng tư</option>
-          </Select>
-          <Select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as FileStatus | '');
-              setPage(0);
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Hoạt động</option>
-            <option value="PENDING_UPLOAD">Chờ tải lên</option>
-            <option value="DELETED">Đã xóa</option>
-          </Select>
-        </div>
-      </Card>
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tên tệp..."
+        filterCount={[
+          categoryFilter,
+          visibilityFilter,
+          statusFilter !== 'ACTIVE' ? statusFilter : '',
+        ].filter(Boolean).length}
+        onResetFilters={() => {
+          setCategoryFilter('');
+          setVisibilityFilter('');
+          setStatusFilter('ACTIVE');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value as FileCategory | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả loại tệp</option>
+              <option value="MEDIA_IMAGE">Ảnh nội dung</option>
+              <option value="MEDIA_AUDIO">Âm thanh</option>
+              <option value="MEDIA_VIDEO">Video</option>
+              <option value="EXAM_DOCUMENT">PDF Đề thi</option>
+              <option value="OCR_IMAGE">Ảnh trích xuất đề</option>
+              <option value="COMMENT_ATTACHMENT">Ảnh bình luận</option>
+              <option value="USER_AVATAR">Ảnh đại diện</option>
+              <option value="ATTACHMENT">Tài liệu</option>
+              <option value="LESSON_MATERIAL">Tài liệu bài học</option>
+              <option value="SUBMISSION_ATTACHMENT">Tệp bài làm</option>
+            </Select>
+            <Select
+              value={visibilityFilter}
+              onChange={(e) => {
+                setVisibilityFilter(e.target.value as FileVisibility | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả hiển thị</option>
+              <option value="PUBLIC">Công khai</option>
+              <option value="PRIVATE">Riêng tư</option>
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as FileStatus | '');
+                setPage(0);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="PENDING_UPLOAD">Chờ tải lên</option>
+              <option value="DELETED">Đã xóa</option>
+            </Select>
+          </div>
+        }
+      />
 
       <Card className="overflow-hidden">
         {filesQuery.isLoading ? (
@@ -311,50 +323,39 @@ export function FilesPage() {
                       {formatDateTime(f.createdAt)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-0.5">
-                        {f.status === 'ACTIVE' && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Xem"
-                              aria-label="Xem"
-                              className="px-2"
-                              icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => handlePreview(f)}
-                            />
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Tải"
-                              aria-label="Tải"
-                              className="px-2"
-                              icon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => handleDownload(f)}
-                            />
-                          </>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title="Sao chép ID"
-                          aria-label="Sao chép ID"
-                          className="px-2"
-                          icon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                          onClick={() => handleCopyId(f.id)}
-                        />
-                        {f.status !== 'DELETED' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title="Xóa"
-                            aria-label="Xóa"
-                            className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                            icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => setDeletingFile(f)}
-                          />
-                        )}
-                      </div>
+                      <ActionBar
+                        actions={[
+                          {
+                            id: 'preview',
+                            label: 'Xem trước',
+                            icon: <Eye className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void handlePreview(f),
+                            tone: 'primary',
+                            hidden: f.status !== 'ACTIVE',
+                          },
+                          {
+                            id: 'download',
+                            label: 'Tải xuống',
+                            icon: <Download className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void handleDownload(f),
+                            hidden: f.status !== 'ACTIVE',
+                          },
+                          {
+                            id: 'copy-id',
+                            label: 'Sao chép ID',
+                            icon: <Copy className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => void handleCopyId(f.id),
+                          },
+                          {
+                            id: 'delete',
+                            label: 'Xóa tệp',
+                            icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                            onClick: () => setDeletingFile(f),
+                            tone: 'danger',
+                            hidden: f.status === 'DELETED',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

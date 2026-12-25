@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ClipboardCheck,
   Copy,
   Eye,
   FileText,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { examsApi } from '@/api/exams.api';
 import { ocrApi } from '@/api/ocr.api';
+import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -23,6 +25,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination } from '@/components/ui/Pagination';
 import { QueryErrorState } from '@/components/ui/QueryErrorState';
+import { SearchFilterBar } from '@/components/ui/SearchFilterBar';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
@@ -76,9 +79,8 @@ export function ExamsPage() {
   const user = useAuthStore((s) => s.user);
   const canAuthor = user?.role === 'ADMIN' || user?.role === 'TEACHER';
 
-  const [keyword, setKeyword] = useState(searchParams.get('keyword') || '');
-  const [numericIdText, setNumericIdText] = useState(
-    searchParams.get('numericId') || '',
+  const [keyword, setKeyword] = useState(
+    searchParams.get('keyword') || searchParams.get('numericId') || '',
   );
   const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState('');
@@ -121,12 +123,8 @@ export function ExamsPage() {
   const urlCreate = searchParams.get('create') === '1';
 
   useEffect(() => {
-    if (urlKeyword !== null) {
-      setKeyword(urlKeyword);
-      setPage(0);
-    }
-    if (urlNumericId !== null) {
-      setNumericIdText(urlNumericId);
+    if (urlKeyword !== null || urlNumericId !== null) {
+      setKeyword(urlKeyword || urlNumericId || '');
       setPage(0);
     }
   }, [urlKeyword, urlNumericId]);
@@ -144,25 +142,13 @@ export function ExamsPage() {
     }
   }, [canAuthor, urlUploadPdf, urlCreate, searchParams, setSearchParams]);
 
-  const parsedNumericId =
-    numericIdText.trim() && !Number.isNaN(Number(numericIdText.trim()))
-      ? Number(numericIdText.trim())
-      : undefined;
+  const filterCount = [subject.trim(), grade.trim(), statusFilter].filter(Boolean).length;
 
   const examsQuery = useQuery({
-    queryKey: [
-      'exams',
-      keyword,
-      parsedNumericId ?? '',
-      subject,
-      grade,
-      statusFilter,
-      page,
-    ],
+    queryKey: ['exams', keyword, subject, grade, statusFilter, page],
     queryFn: () =>
       examsApi.searchExams({
         keyword: keyword.trim() || undefined,
-        numericId: parsedNumericId,
         subject: subject.trim() || undefined,
         grade: grade.trim() || undefined,
         status: statusFilter,
@@ -272,7 +258,7 @@ export function ExamsPage() {
         visibility: createForm.visibility,
       });
       setCreateOpen(false);
-      toast.success(`Đã tạo đề thi #${created.numericId}`);
+      toast.success(`Đã tạo đề thi ID ${created.numericId}`);
       await invalidate();
       navigate(`/exams/${created.id}`);
     } catch (err) {
@@ -336,7 +322,7 @@ export function ExamsPage() {
   const handleClone = async (examId: string) => {
     try {
       const cloned = await examsApi.cloneExam(examId);
-      toast.success(`Đã nhân bản thành #${cloned.numericId}`);
+      toast.success(`Đã nhân bản thành ID ${cloned.numericId}`);
       await invalidate();
     } catch (err) {
       toast.error(toAppApiError(err).message);
@@ -392,77 +378,55 @@ export function ExamsPage() {
         )}
       </div>
 
-      <Card className="p-3.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <Input
-            placeholder="Tìm tiêu đề, mã đề..."
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Mã #ID"
-            type="number"
-            min="1"
-            value={numericIdText}
-            onChange={(e) => {
-              setNumericIdText(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Môn học"
-            value={subject}
-            onChange={(e) => {
-              setSubject(e.target.value);
-              setPage(0);
-            }}
-          />
-          <Input
-            placeholder="Khối / Lớp"
-            value={grade}
-            onChange={(e) => {
-              setGrade(e.target.value);
-              setPage(0);
-            }}
-          />
-          {canAuthor ? (
-            <Select
-              value={statusFilter}
+      <SearchFilterBar
+        value={keyword}
+        onChange={(val) => {
+          setKeyword(val);
+          setPage(0);
+        }}
+        placeholder="Tìm theo tiêu đề, mã đề hoặc ID..."
+        filterCount={filterCount}
+        onResetFilters={() => {
+          setSubject('');
+          setGrade('');
+          setStatusFilter('');
+          setPage(0);
+        }}
+        filters={
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              placeholder="Môn học"
+              value={subject}
               onChange={(e) => {
-                setStatusFilter(e.target.value as ExamStatus | '');
+                setSubject(e.target.value);
                 setPage(0);
               }}
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="PUBLISHED">Đã xuất bản</option>
-              <option value="ARCHIVED">Lưu trữ</option>
-            </Select>
-          ) : (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setKeyword('');
-                setNumericIdText('');
-                setSubject('');
-                setGrade('');
+            />
+            <Input
+              placeholder="Khối / Lớp"
+              value={grade}
+              onChange={(e) => {
+                setGrade(e.target.value);
                 setPage(0);
-                if (searchParams.has('keyword') || searchParams.has('numericId')) {
-                  const next = new URLSearchParams(searchParams);
-                  next.delete('keyword');
-                  next.delete('numericId');
-                  setSearchParams(next, { replace: true });
-                }
               }}
-            >
-              Đặt lại
-            </Button>
-          )}
-        </div>
-      </Card>
+            />
+            {canAuthor && (
+              <Select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as ExamStatus | '');
+                  setPage(0);
+                }}
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="DRAFT">Bản nháp</option>
+                <option value="PUBLISHED">Đã xuất bản</option>
+                <option value="ARCHIVED">Lưu trữ</option>
+              </Select>
+            )}
+          </div>
+        }
+      />
 
       {canAuthor && inFlightPdfJobs.length > 0 && (
         <Card className="divide-y divide-[#DADCE0] overflow-hidden">
@@ -540,7 +504,7 @@ export function ExamsPage() {
             <TableContainer>
               <TableHead>
                 <tr>
-                  <TableHeaderCell>Mã</TableHeaderCell>
+                  <TableHeaderCell>ID</TableHeaderCell>
                   <TableHeaderCell>Tiêu đề</TableHeaderCell>
                   <TableHeaderCell>Môn / Khối</TableHeaderCell>
                   <TableHeaderCell>Cấu trúc</TableHeaderCell>
@@ -562,7 +526,7 @@ export function ExamsPage() {
                           onClick={() => navigate(`/exams/${exam.id}`)}
                           className="rounded-[4px] bg-[#F1F3F4] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#202124] hover:bg-[#E8F0FE] hover:text-[#1A73E8] cursor-pointer"
                         >
-                          #{exam.numericId}
+                          {exam.numericId}
                         </button>
                       </TableCell>
                       <TableCell className="max-w-[240px]">
@@ -603,38 +567,45 @@ export function ExamsPage() {
                         {formatDateTime(exam.updatedAt)}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                            onClick={() => navigate(`/exams/${exam.id}`)}
-                          >
-                            Mở
-                          </Button>
-                          {canAuthor && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Nhân bản"
-                              aria-label="Nhân bản"
-                              className="px-2"
-                              icon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => handleClone(exam.id)}
-                            />
-                          )}
-                          {isOwnerOrAdmin && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Xóa"
-                              aria-label="Xóa"
-                              className="px-2 text-[#C5221F] hover:bg-[#FCE8E6]"
-                              icon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                              onClick={() => setDeletingExam(exam)}
-                            />
-                          )}
-                        </div>
+                        <ActionBar
+                          actions={[
+                            {
+                              id: 'open',
+                              label: 'Mở đề thi',
+                              icon: <Eye className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => navigate(`/exams/${exam.id}`),
+                              tone: 'primary',
+                            },
+                            {
+                              id: 'clone',
+                              label: 'Nhân bản',
+                              icon: <Copy className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => void handleClone(exam.id),
+                              hidden: !canAuthor,
+                            },
+                            {
+                              id: 'create-session',
+                              label: 'Tạo kỳ thi từ đề này',
+                              icon: (
+                                <ClipboardCheck
+                                  className="h-4 w-4"
+                                  strokeWidth={1.75}
+                                />
+                              ),
+                              onClick: () =>
+                                navigate(`/exam-sessions?createExamId=${exam.id}`),
+                              hidden: !canAuthor || exam.status !== 'PUBLISHED',
+                            },
+                            {
+                              id: 'delete',
+                              label: 'Xóa đề thi',
+                              icon: <Trash2 className="h-4 w-4" strokeWidth={1.75} />,
+                              onClick: () => setDeletingExam(exam),
+                              tone: 'danger',
+                              hidden: !isOwnerOrAdmin,
+                            },
+                          ]}
+                        />
                       </TableCell>
                     </TableRow>
                   );
@@ -887,7 +858,7 @@ export function ExamsPage() {
         onClose={() => setDeletingExam(null)}
         onConfirm={handleDeleteConfirm}
         title="Xóa đề thi"
-        message={`Xóa đề thi #${deletingExam?.numericId} "${deletingExam?.title}"? Các câu hỏi trong ngân hàng vẫn được giữ nguyên.`}
+        message={`Xóa đề thi ID ${deletingExam?.numericId} "${deletingExam?.title}"? Các câu hỏi trong ngân hàng vẫn được giữ nguyên.`}
         confirmLabel="Xóa"
         loading={deletingBusy}
       />
