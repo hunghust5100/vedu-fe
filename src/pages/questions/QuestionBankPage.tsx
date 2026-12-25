@@ -83,7 +83,6 @@ export function QuestionBankPage() {
   // Question Modals
   const [viewingQuestion, setViewingQuestion] =
     useState<QuestionResponse | null>(null);
-  const [viewTab, setViewTab] = useState<'detail' | 'comments'>('detail');
   const [questionFormOpen, setQuestionFormOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] =
     useState<QuestionResponse | null>(null);
@@ -210,8 +209,7 @@ export function QuestionBankPage() {
   };
 
   // --- Question Handlers ---
-  const openViewQuestion = (q: QuestionResponse, tab: 'detail' | 'comments') => {
-    setViewTab(tab);
+  const openViewQuestion = (q: QuestionResponse) => {
     setViewingQuestion(q);
   };
 
@@ -632,8 +630,7 @@ export function QuestionBankPage() {
                   key={q.id}
                   question={q}
                   canModify={canModify(q.ownerId)}
-                  onView={() => openViewQuestion(q, 'detail')}
-                  onComments={() => openViewQuestion(q, 'comments')}
+                  onView={() => openViewQuestion(q)}
                   onEdit={() => openEditQuestion(q)}
                   onClone={() => void handleCloneQuestion(q.id)}
                   onDelete={() => setDeletingQuestion(q)}
@@ -773,52 +770,25 @@ export function QuestionBankPage() {
         </div>
       )}
 
-      {/* Centered View / Comments Question Modal */}
+      {/* Centered Unified View + Hỏi đáp Modal */}
       <Modal
         open={Boolean(viewingQuestion)}
         onClose={() => setViewingQuestion(null)}
         title={
-          viewingQuestion ? `Câu hỏi ID ${viewingQuestion.numericId}` : 'Chi tiết câu hỏi'
+          viewingQuestion
+            ? `Câu hỏi ID ${viewingQuestion.numericId}`
+            : 'Chi tiết câu hỏi'
         }
         size="xl"
-        headerExtra={
-          viewingQuestion && (
-            <div className="inline-flex rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewTab('detail')}
-                className={cn(
-                  'rounded-[4px] px-2.5 py-0.5 text-[12px] font-medium cursor-pointer',
-                  viewTab === 'detail'
-                    ? 'bg-white text-[#1D5CE5]'
-                    : 'text-[#5F6368]',
-                )}
-              >
-                Nội dung
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewTab('comments')}
-                className={cn(
-                  'rounded-[4px] px-2.5 py-0.5 text-[12px] font-medium cursor-pointer',
-                  viewTab === 'comments'
-                    ? 'bg-white text-[#1D5CE5]'
-                    : 'text-[#5F6368]',
-                )}
-              >
-                Hỏi đáp
-              </button>
-            </div>
-          )
-        }
       >
-        {viewingQuestion &&
-          (viewTab === 'detail' ? (
-            <div className="space-y-4">
+        {viewingQuestion && (
+          <div className="space-y-5">
+            <div className="space-y-3">
               <QuestionRenderer question={viewingQuestion} showAnswerDefault />
               {canModify(viewingQuestion.ownerId) && (
-                <div className="flex justify-end gap-2 border-t border-[#DADCE0] pt-4">
+                <div className="flex justify-end">
                   <Button
+                    size="sm"
                     variant="secondary"
                     onClick={() => openEditQuestion(viewingQuestion)}
                   >
@@ -827,12 +797,18 @@ export function QuestionBankPage() {
                 </div>
               )}
             </div>
-          ) : (
-            <QuestionCommentsPanel
-              questionId={viewingQuestion.id}
-              questionOwnerId={viewingQuestion.ownerId}
-            />
-          ))}
+
+            <div className="border-t border-[#DADCE0] pt-4 space-y-3">
+              <h4 className="text-[14px] font-semibold text-[#202124]">
+                Hỏi đáp
+              </h4>
+              <QuestionCommentsPanel
+                questionId={viewingQuestion.id}
+                questionOwnerId={viewingQuestion.ownerId}
+              />
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Centered Create / Edit Question Modal */}

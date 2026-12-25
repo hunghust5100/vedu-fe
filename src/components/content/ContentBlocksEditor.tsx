@@ -1,23 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
-  Eye,
   Film,
-  Image as ImageIcon,
-  Plus,
+  ImagePlus,
+  Loader2,
   Sigma,
   Table2,
   Trash2,
-  Type,
-  Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import { filesApi } from '@/api/files.api';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Textarea } from '@/components/ui/Textarea';
+import { cn } from '@/lib/cn';
 import { toAppApiError } from '@/lib/http';
 import { toast } from '@/store/toastStore';
 import type {
@@ -37,7 +30,44 @@ interface ContentBlocksEditorProps {
   blankKeys?: string[];
   compact?: boolean;
   visibility?: 'PRIVATE' | 'PUBLIC';
+  placeholder?: string;
 }
+
+const MATH_STRUCTURES = [
+  { label: 'a/b', title: 'Phân số', tex: '\\frac{a}{b}' },
+  { label: '√x', title: 'Căn bậc 2', tex: '\\sqrt{x}' },
+  { label: 'ⁿ√x', title: 'Căn bậc n', tex: '\\sqrt[n]{x}' },
+  { label: 'x²', title: 'Lũy thừa', tex: 'x^{2}' },
+  { label: 'x₁', title: 'Chỉ số dưới', tex: 'x_{1}' },
+  { label: '∫', title: 'Tích phân', tex: '\\int_{a}^{b} f(x)\\,dx' },
+  { label: 'lim', title: 'Giới hạn', tex: '\\lim_{x \\to 0}' },
+  { label: '∑', title: 'Tổng sigma', tex: '\\sum_{i=1}^{n}' },
+  { label: 'a⃗', title: 'Vectơ', tex: '\\vec{a}' },
+  {
+    label: '{ hệ',
+    title: 'Hệ phương trình',
+    tex: '\\begin{cases} x + y = 1 \\\\ x - y = 0 \\end{cases}',
+  },
+];
+
+const MATH_SYMBOLS = [
+  { label: '≤', tex: '\\le' },
+  { label: '≥', tex: '\\ge' },
+  { label: '≠', tex: '\\ne' },
+  { label: '±', tex: '\\pm' },
+  { label: '∞', tex: '\\infty' },
+  { label: '∈', tex: '\\in' },
+  { label: '⊂', tex: '\\subset' },
+  { label: '∀', tex: '\\forall' },
+  { label: '∃', tex: '\\exists' },
+  { label: 'π', tex: '\\pi' },
+  { label: 'α', tex: '\\alpha' },
+  { label: 'β', tex: '\\beta' },
+  { label: 'Δ', tex: '\\Delta' },
+  { label: '⇒', tex: '\\Rightarrow' },
+  { label: '⇔', tex: '\\Leftrightarrow' },
+  { label: '°', tex: '^\\circ' },
+];
 
 export function sanitizeContentBlocks(
   blocks: ContentBlock[],
@@ -130,6 +160,47 @@ export function sanitizeContentBlocks(
   return result;
 }
 
+type AttachmentBlock = ImageBlock | AudioBlock | VideoBlock | TableBlock;
+
+function splitBlocks(blocks: ContentBlock[]): {
+  textValue: string;
+  attachments: AttachmentBlock[];
+} {
+  const textParts: string[] = [];
+  const attachments: AttachmentBlock[] = [];
+  for (const block of blocks) {
+    if (block.type === 'text') {
+      textParts.push(block.text);
+    } else if (block.type === 'math') {
+      textParts.push(`$$${block.latex}$$`);
+    } else {
+      attachments.push(block);
+    }
+  }
+  return {
+    textValue: textParts.join(textParts.length > 1 ? '\n' : ''),
+    attachments,
+  };
+}
+
+function mergeBlocks(
+  textValue: string,
+  attachments: AttachmentBlock[],
+): ContentBlock[] {
+  const result: ContentBlock[] = [];
+  if (textValue.length > 0 || attachments.length === 0) {
+    result.push({ type: 'text', text: textValue });
+  }
+  result.push(...attachments);
+  return result;
+}
+
+function isInsideMath(text: string, pos: number): boolean {
+  const before = text.slice(0, pos);
+  const count = (before.match(/(?<!\\)\$/g) ?? []).length;
+  return count % 2 === 1;
+}
+
 export function ContentBlocksEditor({
   label,
   value,
@@ -137,131 +208,190 @@ export function ContentBlocksEditor({
   blankKeys,
   compact = false,
   visibility = 'PRIVATE',
+  placeholder,
 }: ContentBlocksEditorProps) {
-  const [previewMode, setPreviewMode] = useState(false);
-  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
-  const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const { textValue, attachments } = splitBlocks(value);
+  const [mathOpen, setMathOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const mathBtnRef = useRef<HTMLButtonElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  const updateBlock = (index: number, nextBlock: ContentBlock) => {
-    const copy = [...value];
-    copy[index] = nextBlock;
-    onChange(copy);
+  // Auto-resize textarea height
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const minH = compact ? 34 : 84;
+    el.style.height = `${Math.max(el.scrollHeight, minH)}px`;
+  }, [textValue, compact]);
+
+  // Close formula popover on outside click / Escape (without closing parent modal)
+  useEffect(() => {
+    if (!mathOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        popoverRef.current?.contains(target) ||
+        mathBtnRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setMathOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        setMathOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKey, true);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKey, true);
+    };
+  }, [mathOpen]);
+
+  const setTextValue = (nextText: string) => {
+    onChange(mergeBlocks(nextText, attachments));
   };
 
-  const removeBlock = (index: number) => {
-    onChange(value.filter((_, idx) => idx !== index));
+  const insertAtCursor = (snippet: string, isLatex = false) => {
+    const el = textareaRef.current;
+    const start = el ? el.selectionStart : textValue.length;
+    const end = el ? el.selectionEnd : textValue.length;
+    const wrapped =
+      isLatex && !isInsideMath(textValue, start) ? `$${snippet}$` : snippet;
+    const nextText =
+      textValue.slice(0, start) + wrapped + textValue.slice(end);
+    onChange(mergeBlocks(nextText, attachments));
+    setMathOpen(false);
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        const cursor = start + wrapped.length;
+        textareaRef.current.setSelectionRange(cursor, cursor);
+      }
+    });
   };
 
-  const moveBlock = (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= value.length) return;
-    const copy = [...value];
-    const [item] = copy.splice(index, 1);
-    copy.splice(target, 0, item);
-    onChange(copy);
-  };
-
-  const addBlock = (type: ContentBlock['type']) => {
-    switch (type) {
-      case 'text':
-        onChange([...value, { type: 'text', text: '' }]);
-        break;
-      case 'math':
-        onChange([...value, { type: 'math', latex: '' }]);
-        break;
-      case 'image':
-        onChange([...value, { type: 'image', src: '', alt: '', caption: '' }]);
-        break;
-      case 'audio':
-        onChange([...value, { type: 'audio', label: '', src: '' }]);
-        break;
-      case 'video':
-        onChange([...value, { type: 'video', label: '', src: '' }]);
-        break;
-      case 'table':
-        onChange([
-          ...value,
-          {
-            type: 'table',
-            header: true,
-            rows: [
-              [{ content: [{ type: 'text', text: 'Cột 1' }] }, { content: [{ type: 'text', text: 'Cột 2' }] }],
-              [{ content: [{ type: 'text', text: '' }] }, { content: [{ type: 'text', text: '' }] }],
-            ],
-          },
-        ]);
-        break;
-    }
-  };
-
-  const handleMediaUpload = async (
-    index: number,
-    block: ImageBlock | AudioBlock | VideoBlock,
+  const uploadMediaFile = async (
     file: File,
+    kind: 'image' | 'audio' | 'video',
   ) => {
     const category =
-      block.type === 'image'
+      kind === 'image'
         ? 'MEDIA_IMAGE'
-        : block.type === 'audio'
+        : kind === 'audio'
           ? 'MEDIA_AUDIO'
           : 'MEDIA_VIDEO';
-
-    setUploadingIdx(index);
+    setUploading(true);
     try {
       const uploaded = await filesApi.uploadFile(file, category, visibility);
       const presigned = await filesApi.getPresignedDownload(uploaded.id, true);
-      const current = valueRef.current;
-      let targetIdx = current.indexOf(block);
-      if (targetIdx === -1) {
-        if (index < current.length && current[index].type === block.type) {
-          targetIdx = index;
-        }
-      }
-      if (targetIdx === -1) return;
-      const latestBlock = current[targetIdx] as ImageBlock | AudioBlock | VideoBlock;
-      const copy = [...current];
-      copy[targetIdx] = {
-        ...latestBlock,
-        fileId: uploaded.id,
-        src: undefined,
-        resolvedUrl: presigned.downloadUrl,
-        ...(latestBlock.type === 'image' && !latestBlock.alt
-          ? { alt: uploaded.originalFilename }
-          : {}),
-        ...(latestBlock.type !== 'image' && !latestBlock.label
-          ? { label: uploaded.originalFilename }
-          : {}),
-      };
-      onChange(copy);
-      toast.success(`Đã tải ${uploaded.originalFilename}`);
+      const latest = splitBlocks(valueRef.current);
+      const nextBlock: AttachmentBlock =
+        kind === 'image'
+          ? {
+              type: 'image',
+              fileId: uploaded.id,
+              resolvedUrl: presigned.downloadUrl,
+              alt: uploaded.originalFilename,
+            }
+          : kind === 'audio'
+            ? {
+                type: 'audio',
+                fileId: uploaded.id,
+                resolvedUrl: presigned.downloadUrl,
+                label: uploaded.originalFilename,
+              }
+            : {
+                type: 'video',
+                fileId: uploaded.id,
+                resolvedUrl: presigned.downloadUrl,
+                label: uploaded.originalFilename,
+              };
+      onChange(mergeBlocks(latest.textValue, [...latest.attachments, nextBlock]));
     } catch (err) {
       toast.error(toAppApiError(err).message);
     } finally {
-      setUploadingIdx(null);
+      setUploading(false);
     }
   };
 
-  const insertBlankToken = (blankKey: string) => {
-    const token = `[[blank:${blankKey}]]`;
-    const firstTextIdx = value.findIndex((b) => b.type === 'text');
-    if (firstTextIdx === -1) {
-      onChange([...value, { type: 'text', text: token }]);
-      return;
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void uploadMediaFile(file, 'image');
+        }
+        break;
+      }
     }
-    const block = value[firstTextIdx];
-    if (block.type === 'text') {
-      const sep = block.text && !block.text.endsWith(' ') ? ' ' : '';
-      updateBlock(firstTextIdx, {
-        type: 'text',
-        text: `${block.text}${sep}${token}`,
-      });
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (file.type.startsWith('image/')) {
+      void uploadMediaFile(file, 'image');
+    } else if (!compact && file.type.startsWith('audio/')) {
+      void uploadMediaFile(file, 'audio');
+    } else if (!compact && file.type.startsWith('video/')) {
+      void uploadMediaFile(file, 'video');
     }
+  };
+
+  const addTable = () => {
+    const newTable: TableBlock = {
+      type: 'table',
+      header: true,
+      rows: [
+        [
+          { content: [{ type: 'text', text: 'Cột 1' }] },
+          { content: [{ type: 'text', text: 'Cột 2' }] },
+        ],
+        [
+          { content: [{ type: 'text', text: '' }] },
+          { content: [{ type: 'text', text: '' }] },
+        ],
+      ],
+    };
+    onChange(mergeBlocks(textValue, [...attachments, newTable]));
+  };
+
+  const updateAttachment = (idx: number, nextBlock: AttachmentBlock) => {
+    const copy = [...attachments];
+    copy[idx] = nextBlock;
+    onChange(mergeBlocks(textValue, copy));
+  };
+
+  const removeAttachment = (idx: number) => {
+    onChange(
+      mergeBlocks(
+        textValue,
+        attachments.filter((_, i) => i !== idx),
+      ),
+    );
   };
 
   const updateTableCell = (
-    blockIndex: number,
+    attIdx: number,
     table: TableBlock,
     rIdx: number,
     cIdx: number,
@@ -277,312 +407,466 @@ export function ContentBlocksEditor({
           : cell,
       ),
     );
-    updateBlock(blockIndex, { ...table, rows: nextRows });
+    updateAttachment(attIdx, { ...table, rows: nextRows });
   };
 
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {label ? (
-          <span className="text-[13px] font-medium text-[#202124]">{label}</span>
-        ) : (
-          <span />
-        )}
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            size="sm"
-            variant={previewMode ? 'soft' : 'ghost'}
-            icon={<Eye className="h-3.5 w-3.5" strokeWidth={1.75} />}
-            onClick={() => setPreviewMode((p) => !p)}
-          >
-            Xem trước
-          </Button>
-        </div>
-      </div>
+  const hasRichPreview =
+    textValue.includes('$') || textValue.includes('[[blank:');
 
-      {blankKeys && blankKeys.length > 0 && !previewMode && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] px-2.5 py-1.5">
-          <span className="text-[12px] text-[#5F6368]">Chèn chỗ khuyết</span>
-          {blankKeys.map((k) => (
+  const mathPopover = mathOpen && (
+    <div
+      ref={popoverRef}
+      className={cn(
+        'absolute z-[60] mt-1 w-[310px] rounded-[10px] border border-[#DADCE0] bg-white p-3 shadow-[0_8px_24px_rgba(60,64,67,0.18)] space-y-2.5',
+        compact ? 'right-0 top-full' : 'left-0 top-full',
+      )}
+    >
+      <div>
+        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#5F6368]">
+          Mẫu công thức
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {MATH_STRUCTURES.map((tpl) => (
             <button
-              key={k}
+              key={tpl.tex}
               type="button"
-              onClick={() => insertBlankToken(k)}
-              className="rounded-[4px] border border-[#AECBFA] bg-[#E8F0FE] px-2 py-0.5 font-mono text-[11px] font-medium text-[#1A73E8] hover:bg-[#D2E3FC] cursor-pointer"
+              title={tpl.title}
+              onClick={() => insertAtCursor(tpl.tex, true)}
+              className="rounded-[6px] border border-[#EAECEF] bg-[#F8F9FA] px-1.5 py-1.5 text-[12px] font-medium text-[#202124] hover:border-[#AECBFA] hover:bg-[#EBF2FF] hover:text-[#1D5CE5] cursor-pointer"
             >
-              + [[blank:{k}]]
+              {tpl.label}
             </button>
           ))}
         </div>
-      )}
-
-      {previewMode ? (
-        <div className="rounded-[8px] border border-[#DADCE0] bg-white p-3.5 min-h-[72px]">
-          {value.length === 0 ? (
-            <span className="text-[13px] text-[#5F6368]">Chưa có nội dung</span>
-          ) : (
-            <ContentBlocksRenderer
-              blocks={sanitizeContentBlocks(value, { keepResolvedUrls: true })}
-            />
-          )}
+      </div>
+      <div>
+        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#5F6368]">
+          Ký hiệu nhanh
         </div>
-      ) : (
-        <div className="space-y-2">
-          {value.map((block, index) => (
-            <div
-              key={index}
-              className="rounded-[6px] border border-[#DADCE0] bg-white p-2.5 space-y-2"
+        <div className="grid grid-cols-8 gap-1">
+          {MATH_SYMBOLS.map((sym) => (
+            <button
+              key={sym.tex}
+              type="button"
+              onClick={() => insertAtCursor(sym.tex, true)}
+              className="rounded-[5px] bg-[#F8F9FA] py-1 text-[13px] text-[#202124] hover:bg-[#EBF2FF] hover:text-[#1D5CE5] cursor-pointer"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] font-medium text-[#5F6368] uppercase">
-                  {block.type}
-                </span>
-                <div className="flex items-center gap-1">
+              {sym.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="border-t border-[#EAECEF] pt-1.5 text-[11px] text-[#80868B]">
+        Tự động bọc <code className="font-mono">$...$</code> nếu con trỏ đang ngoài công thức
+      </div>
+    </div>
+  );
+
+  // Hidden file inputs shared by both modes
+  const hiddenInputs = (
+    <>
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void uploadMediaFile(f, 'image');
+          e.target.value = '';
+        }}
+        className="hidden"
+      />
+      {!compact && (
+        <>
+          <input
+            ref={audioInputRef}
+            type="file"
+            accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void uploadMediaFile(f, 'audio');
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/ogg"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void uploadMediaFile(f, 'video');
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+        </>
+      )}
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className="space-y-1.5">
+        {label && (
+          <span className="block text-[12px] font-medium text-[#5F6368]">
+            {label}
+          </span>
+        )}
+        {hiddenInputs}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragOver(true);
+          }}
+          onDragLeave={() => setIsDragOver(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'relative flex items-start gap-1 rounded-[6px] border bg-white px-2.5 py-1 transition-colors focus-within:border-[#1D5CE5] focus-within:ring-2 focus-within:ring-[#EBF2FF]',
+            isDragOver ? 'border-[#1D5CE5] bg-[#EBF2FF]/30' : 'border-[#DADCE0]',
+          )}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={textValue}
+            onChange={(e) => setTextValue(e.target.value)}
+            onPaste={handlePaste}
+            placeholder={placeholder || 'Nhập nội dung...'}
+            className="min-h-[30px] flex-1 resize-none bg-transparent py-1 text-[13px] leading-snug text-[#202124] placeholder:text-[#80868B] outline-none"
+          />
+          <div className="relative flex shrink-0 items-center gap-0.5 pt-0.5">
+            <button
+              ref={mathBtnRef}
+              type="button"
+              title="Chèn công thức toán"
+              onClick={() => setMathOpen((o) => !o)}
+              className={cn(
+                'inline-flex h-7 w-7 items-center justify-center rounded-[5px] cursor-pointer',
+                mathOpen
+                  ? 'bg-[#EBF2FF] text-[#1D5CE5]'
+                  : 'text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124]',
+              )}
+            >
+              <Sigma className="h-3.5 w-3.5" strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              title="Chèn ảnh (hoặc Ctrl+V)"
+              disabled={uploading}
+              onClick={() => imageInputRef.current?.click()}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#5F6368] hover:bg-[#F1F3F4] hover:text-[#202124] disabled:opacity-50 cursor-pointer"
+            >
+              {uploading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+            </button>
+            {mathPopover}
+          </div>
+        </div>
+
+        {hasRichPreview && (
+          <div className="rounded-[6px] bg-[#F8F9FA] px-2.5 py-1.5 text-[13px]">
+            <ContentBlocksRenderer
+              blocks={[{ type: 'text', text: textValue }]}
+              compact
+            />
+          </div>
+        )}
+
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {attachments.map((att, idx) =>
+              att.type === 'image' ? (
+                <div key={idx} className="relative group">
+                  <img
+                    src={att.resolvedUrl || att.src || undefined}
+                    alt={att.alt || ''}
+                    className="h-16 w-auto max-w-[160px] rounded-[6px] border border-[#DADCE0] object-cover"
+                  />
                   <button
                     type="button"
-                    onClick={() => moveBlock(index, -1)}
-                    disabled={index === 0}
-                    aria-label="Lên"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
+                    onClick={() => removeAttachment(idx)}
+                    aria-label="Xóa ảnh"
+                    className="absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#DADCE0] bg-white text-[#C5221F] shadow-xs cursor-pointer"
                   >
-                    <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveBlock(index, 1)}
-                    disabled={index === value.length - 1}
-                    aria-label="Xuống"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#5F6368] hover:bg-[#F1F3F4] disabled:opacity-30 cursor-pointer"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeBlock(index)}
-                    aria-label="Xóa khối"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <X className="h-3 w-3" strokeWidth={2} />
                   </button>
                 </div>
-              </div>
+              ) : (
+                <div
+                  key={idx}
+                  className="inline-flex items-center gap-1.5 rounded-[5px] border border-[#DADCE0] bg-[#F8F9FA] px-2 py-1 text-[11px] text-[#5F6368]"
+                >
+                  <span>{att.type}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(idx)}
+                    className="text-[#C5221F] cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ),
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
-              {block.type === 'text' && (
-                <Textarea
-                  rows={compact ? 2 : 3}
-                  value={block.text}
-                  onChange={(e) =>
-                    updateBlock(index, { type: 'text', text: e.target.value })
-                  }
-                  placeholder="Văn bản hoặc công thức $...$ / $$...$$"
-                />
+  return (
+    <div className="space-y-1.5">
+      {label && (
+        <span className="block text-[13px] font-semibold text-[#202124]">
+          {label}
+        </span>
+      )}
+      {hiddenInputs}
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragOver(true);
+        }}
+        onDragLeave={() => setIsDragOver(false)}
+        onDrop={handleDrop}
+        className={cn(
+          'rounded-[8px] border bg-white transition-colors focus-within:border-[#1D5CE5] focus-within:ring-2 focus-within:ring-[#EBF2FF]',
+          isDragOver ? 'border-[#1D5CE5] bg-[#EBF2FF]/25' : 'border-[#DADCE0]',
+        )}
+      >
+        {/* Slim unified toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAECEF] bg-[#FAFBFD] px-2.5 py-1.5 rounded-t-[8px]">
+          <div className="relative flex flex-wrap items-center gap-1">
+            <button
+              ref={mathBtnRef}
+              type="button"
+              onClick={() => setMathOpen((o) => !o)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium cursor-pointer',
+                mathOpen
+                  ? 'bg-[#EBF2FF] text-[#1D5CE5]'
+                  : 'text-[#3C4043] hover:bg-[#EAECEF]',
               )}
-
-              {block.type === 'math' && (
-                <Textarea
-                  rows={2}
-                  value={block.latex}
-                  onChange={(e) =>
-                    updateBlock(index, { type: 'math', latex: e.target.value })
-                  }
-                  placeholder="LaTeX (\int_0^1 x^2 dx)"
-                  className="font-mono text-[13px]"
-                />
+            >
+              <Sigma className="h-3.5 w-3.5" strokeWidth={1.9} />
+              Công thức
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => imageInputRef.current?.click()}
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-[#3C4043] hover:bg-[#EAECEF] disabled:opacity-50 cursor-pointer"
+            >
+              {uploading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.75} />
               )}
+              Ảnh
+            </button>
+            <button
+              type="button"
+              onClick={addTable}
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-[#3C4043] hover:bg-[#EAECEF] cursor-pointer"
+            >
+              <Table2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Bảng
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => audioInputRef.current?.click()}
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-[#3C4043] hover:bg-[#EAECEF] disabled:opacity-50 cursor-pointer"
+            >
+              <Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Audio
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => videoInputRef.current?.click()}
+              className="inline-flex h-7 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-[#3C4043] hover:bg-[#EAECEF] disabled:opacity-50 cursor-pointer"
+            >
+              <Film className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Video
+            </button>
+            {mathPopover}
+          </div>
 
-              {(block.type === 'image' ||
-                block.type === 'audio' ||
-                block.type === 'video') && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      ref={(el) => {
-                        fileInputsRef.current[`${index}`] = el;
-                      }}
-                      type="file"
-                      accept={
-                        block.type === 'image'
-                          ? 'image/png,image/jpeg,image/webp,image/gif'
-                          : block.type === 'audio'
-                            ? 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm'
-                            : 'video/mp4,video/webm,video/ogg'
-                      }
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          void handleMediaUpload(index, block, file);
-                        }
-                        e.target.value = '';
-                      }}
-                      className="hidden"
+          <span className="hidden sm:inline text-[11px] text-[#80868B]">
+            Gõ $...$ cho toán · Ctrl+V dán ảnh
+          </span>
+        </div>
+
+        {/* Blank chips for Drag & Drop */}
+        {blankKeys && blankKeys.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#EAECEF] bg-[#F6F9FE] px-3 py-1.5">
+            <span className="text-[11px] font-medium text-[#5F6368]">
+              Chèn ô khuyết:
+            </span>
+            {blankKeys.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => insertAtCursor(`[[blank:${k}]]`, false)}
+                className="rounded-[4px] border border-[#AECBFA] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#1D5CE5] hover:bg-[#EBF2FF] cursor-pointer"
+              >
+                + [[blank:{k}]]
+              </button>
+            ))}
+          </div>
+        )}
+
+        <textarea
+          ref={textareaRef}
+          rows={3}
+          value={textValue}
+          onChange={(e) => setTextValue(e.target.value)}
+          onPaste={handlePaste}
+          placeholder={
+            placeholder ||
+            'Nhập nội dung câu hỏi... (gõ $x^2$ cho công thức hoặc dán ảnh Ctrl+V)'
+          }
+          className="block min-h-[84px] w-full resize-none rounded-b-[8px] bg-transparent px-3.5 py-2.5 text-[14px] leading-relaxed text-[#202124] placeholder:text-[#80868B] outline-none"
+        />
+
+        {/* Automatic live preview when math or blank tokens exist */}
+        {hasRichPreview && (
+          <div className="border-t border-[#EAECEF] bg-[#FAFBFC] px-3.5 py-2 rounded-b-[8px]">
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[#80868B]">
+              Xem trước
+            </div>
+            <ContentBlocksRenderer
+              blocks={[{ type: 'text', text: textValue }]}
+              compact
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Attached images / tables / audio / video */}
+      {attachments.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap gap-2.5">
+            {attachments.map((att, idx) =>
+              att.type === 'image' ? (
+                <div
+                  key={idx}
+                  className="relative w-[176px] rounded-[8px] border border-[#DADCE0] bg-white p-1.5 space-y-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(idx)}
+                    aria-label="Xóa ảnh"
+                    className="absolute -right-2 -top-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#DADCE0] bg-white text-[#C5221F] shadow-xs cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2} />
+                  </button>
+                  {att.resolvedUrl || att.src ? (
+                    <img
+                      src={att.resolvedUrl || att.src || undefined}
+                      alt={att.alt || ''}
+                      className="h-24 w-full rounded-[5px] bg-[#F8F9FA] object-contain"
                     />
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      loading={uploadingIdx === index}
-                      icon={<Upload className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                      onClick={() => fileInputsRef.current[`${index}`]?.click()}
-                    >
-                      Tải tệp lên
-                    </Button>
-                    {block.fileId && (
-                      <span className="font-mono text-[11px] text-[#5F6368] truncate max-w-[260px]">
-                        {block.fileId}
-                      </span>
-                    )}
-                  </div>
+                  ) : (
+                    <div className="flex h-24 items-center justify-center rounded-[5px] bg-[#F8F9FA] text-[11px] text-[#5F6368]">
+                      Ảnh đính kèm
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    value={att.caption || ''}
+                    onChange={(e) =>
+                      updateAttachment(idx, {
+                        ...att,
+                        caption: e.target.value,
+                      })
+                    }
+                    placeholder="Chú thích ảnh..."
+                    className="w-full rounded-[4px] border border-[#EAECEF] px-2 py-0.5 text-[11px] text-[#202124] placeholder:text-[#9AA0A6] focus:border-[#1D5CE5] outline-none"
+                  />
+                </div>
+              ) : null,
+            )}
+          </div>
 
-                  {block.type === 'image' && (
-                    <>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <Input
-                          placeholder="URL ảnh (tùy chọn)"
-                          value={block.src || ''}
+          {attachments.map((att, idx) => {
+            if (att.type === 'image') return null;
+
+            if (att.type === 'table') {
+              return (
+                <div
+                  key={idx}
+                  className="rounded-[8px] border border-[#DADCE0] bg-white p-3 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 text-[12px]">
+                      <span className="font-semibold text-[#3C4043]">Bảng</span>
+                      <label className="inline-flex items-center gap-1.5 text-[#5F6368] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(att.header)}
                           onChange={(e) =>
-                            updateBlock(index, {
-                              ...block,
-                              src: e.target.value,
-                              fileId: undefined,
-                              resolvedUrl: undefined,
+                            updateAttachment(idx, {
+                              ...att,
+                              header: e.target.checked,
                             })
                           }
                         />
-                        <Input
-                          placeholder="Chú thích"
-                          value={block.caption || ''}
-                          onChange={(e) =>
-                            updateBlock(index, { ...block, caption: e.target.value })
-                          }
-                        />
-                        <Select
-                          value={block.kind || ''}
-                          onChange={(e) =>
-                            updateBlock(index, { ...block, kind: e.target.value })
-                          }
-                        >
-                          <option value="">Loại ảnh</option>
-                          <option value="figure">Hình minh họa</option>
-                          <option value="graph">Đồ thị</option>
-                          <option value="diagram">Sơ đồ</option>
-                          <option value="photo">Ảnh chụp</option>
-                          <option value="table_image">Ảnh bảng</option>
-                          <option value="other">Khác</option>
-                        </Select>
-                      </div>
-                      {(block.resolvedUrl || block.src) && (
-                        <img
-                          src={block.resolvedUrl || block.src || undefined}
-                          alt={block.alt || ''}
-                          className="max-h-[140px] rounded-[4px] border border-[#DADCE0] object-contain"
-                        />
-                      )}
-                    </>
-                  )}
-
-                  {block.type === 'audio' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input
-                        placeholder="Nhãn audio"
-                        value={block.label || ''}
-                        onChange={(e) =>
-                          updateBlock(index, { ...block, label: e.target.value })
-                        }
-                      />
-                      <Input
-                        placeholder="URL audio (tùy chọn)"
-                        value={block.src || ''}
-                        onChange={(e) =>
-                          updateBlock(index, {
-                            ...block,
-                            src: e.target.value,
-                            fileId: undefined,
-                            resolvedUrl: undefined,
-                          })
-                        }
-                      />
+                        Hàng tiêu đề
+                      </label>
                     </div>
-                  )}
-
-                  {block.type === 'video' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input
-                        placeholder="Nhãn video"
-                        value={block.label || ''}
-                        onChange={(e) =>
-                          updateBlock(index, { ...block, label: e.target.value })
-                        }
-                      />
-                      <Input
-                        placeholder="URL video (tùy chọn)"
-                        value={block.src || ''}
-                        onChange={(e) =>
-                          updateBlock(index, {
-                            ...block,
-                            src: e.target.value,
-                            fileId: undefined,
-                            resolvedUrl: undefined,
-                          })
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {block.type === 'table' && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[12px] text-[#202124]">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(block.header)}
-                        onChange={(e) =>
-                          updateBlock(index, {
-                            ...block,
-                            header: e.target.checked,
-                          })
-                        }
-                      />
-                      Hàng tiêu đề
-                    </label>
                     <div className="flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="secondary"
+                      <button
+                        type="button"
                         onClick={() => {
-                          const cols = block.rows[0]?.length || 2;
-                          const newRow: TableCell[] = Array.from({ length: cols }, () => ({
-                            content: [{ type: 'text', text: '' }],
-                          }));
-                          updateBlock(index, {
-                            ...block,
-                            rows: [...block.rows, newRow],
+                          const cols = att.rows[0]?.length || 2;
+                          const newRow: TableCell[] = Array.from(
+                            { length: cols },
+                            () => ({ content: [{ type: 'text', text: '' }] }),
+                          );
+                          updateAttachment(idx, {
+                            ...att,
+                            rows: [...att.rows, newRow],
                           });
                         }}
+                        className="rounded-[4px] border border-[#DADCE0] px-2 py-0.5 text-[11px] font-medium hover:bg-[#F1F3F4] cursor-pointer"
                       >
                         + Hàng
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          updateBlock(index, {
-                            ...block,
-                            rows: block.rows.map((r) => [
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateAttachment(idx, {
+                            ...att,
+                            rows: att.rows.map((r) => [
                               ...r,
                               { content: [{ type: 'text', text: '' }] },
                             ]),
-                          });
-                        }}
+                          })
+                        }
+                        className="rounded-[4px] border border-[#DADCE0] px-2 py-0.5 text-[11px] font-medium hover:bg-[#F1F3F4] cursor-pointer"
                       >
                         + Cột
-                      </Button>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(idx)}
+                        aria-label="Xóa bảng"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </button>
                     </div>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse">
                       <tbody>
-                        {block.rows.map((row, rIdx) => (
+                        {att.rows.map((row, rIdx) => (
                           <tr key={rIdx}>
                             {row.map((cell, cIdx) => {
                               const firstText =
@@ -596,14 +880,14 @@ export function ContentBlocksEditor({
                                     value={firstText}
                                     onChange={(e) =>
                                       updateTableCell(
-                                        index,
-                                        block,
+                                        idx,
+                                        att,
                                         rIdx,
                                         cIdx,
                                         e.target.value,
                                       )
                                     }
-                                    className="w-full h-8 rounded-[4px] border border-[#DADCE0] px-2 text-[12px]"
+                                    className="h-8 w-full rounded-[4px] border border-[#DADCE0] px-2 text-[12px] focus:border-[#1D5CE5] outline-none"
                                   />
                                 </td>
                               );
@@ -614,74 +898,43 @@ export function ContentBlocksEditor({
                     </table>
                   </div>
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            }
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Type className="h-3.5 w-3.5" strokeWidth={1.75} />}
-              onClick={() => addBlock('text')}
-            >
-              Văn bản
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Sigma className="h-3.5 w-3.5" strokeWidth={1.75} />}
-              onClick={() => addBlock('math')}
-            >
-              Công thức
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<ImageIcon className="h-3.5 w-3.5" strokeWidth={1.75} />}
-              onClick={() => addBlock('image')}
-            >
-              Ảnh
-            </Button>
-            {!compact && (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={<Volume2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                  onClick={() => addBlock('audio')}
-                >
-                  Audio
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={<Film className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                  onClick={() => addBlock('video')}
-                >
-                  Video
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={<Table2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                  onClick={() => addBlock('table')}
-                >
-                  Bảng
-                </Button>
-              </>
-            )}
-            {value.length === 0 && (
-              <Button
-                size="sm"
-                variant="soft"
-                icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                onClick={() => addBlock('text')}
+            return (
+              <div
+                key={idx}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#DADCE0] bg-[#FAFBFD] px-3 py-2"
               >
-                Thêm nội dung
-              </Button>
-            )}
-          </div>
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  {att.type === 'audio' ? (
+                    <Volume2 className="h-4 w-4 shrink-0 text-[#1D5CE5]" />
+                  ) : (
+                    <Film className="h-4 w-4 shrink-0 text-[#1D5CE5]" />
+                  )}
+                  <input
+                    type="text"
+                    value={att.label || ''}
+                    onChange={(e) =>
+                      updateAttachment(idx, { ...att, label: e.target.value })
+                    }
+                    placeholder={
+                      att.type === 'audio' ? 'Nhãn audio...' : 'Nhãn video...'
+                    }
+                    className="min-w-0 flex-1 rounded-[4px] border border-transparent bg-transparent px-1 py-0.5 text-[13px] font-medium text-[#202124] focus:border-[#DADCE0] focus:bg-white outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(idx)}
+                  aria-label="Xóa tệp"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#C5221F] hover:bg-[#FCE8E6] cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -51,7 +51,8 @@ export function QuestionRenderer({
   );
 
   const isVisibleAnswer = showAnswerDefault || revealAnswer;
-  const effectivePoints = pointsOverride ?? question.defaultPoints;
+  const hasExplicitPoints =
+    pointsOverride !== null && pointsOverride !== undefined;
 
   return (
     <div className="space-y-3">
@@ -72,8 +73,8 @@ export function QuestionRenderer({
                 {formatDifficultyLabel(question.difficulty, question.difficultyLevel)}
               </Badge>
             )}
-            {effectivePoints !== null && effectivePoints !== undefined && (
-              <Badge tone="neutral">{effectivePoints} điểm</Badge>
+            {hasExplicitPoints && (
+              <Badge tone="neutral">{pointsOverride} điểm</Badge>
             )}
             {question.status !== 'ACTIVE' && (
               <Badge tone={question.status === 'DRAFT' ? 'warning' : 'neutral'}>
@@ -208,12 +209,13 @@ export function QuestionRenderer({
         </div>
       )}
 
-      {payload.type === 'SHORT_ANSWER' && (
-        <div className="rounded-[6px] border border-[#DADCE0] bg-[#F8F9FA] px-3 py-2 text-[13px] text-[#5F6368]">
-          {isVisibleAnswer && answer?.type === 'SHORT_ANSWER' ? (
+      {payload.type === 'SHORT_ANSWER' &&
+        isVisibleAnswer &&
+        answer?.type === 'SHORT_ANSWER' && (
+          <div className="rounded-[6px] border border-[#E6F4EA] bg-[#E6F4EA]/70 px-3 py-2 text-[13px]">
             <div className="flex flex-wrap items-center gap-2 text-[#137333] font-medium">
               <span>Đáp án:</span>
-              <span className="rounded-[4px] bg-[#E6F4EA] px-2 py-0.5 font-mono text-[#137333]">
+              <span className="rounded-[4px] bg-white px-2 py-0.5 font-mono text-[#137333] border border-[#CEEAD6]">
                 {answer.value}
                 {answer.unit ? ` ${answer.unit}` : ''}
               </span>
@@ -223,11 +225,8 @@ export function QuestionRenderer({
                 </span>
               )}
             </div>
-          ) : (
-            <span>{payload.placeholder || 'Trả lời ngắn'}</span>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
       {payload.type === 'TRUE_FALSE' && (
         <div className="flex flex-wrap items-center gap-2 pt-1">

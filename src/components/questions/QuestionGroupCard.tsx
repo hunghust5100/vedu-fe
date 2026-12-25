@@ -13,11 +13,7 @@ import { ActionBar } from '@/components/ui/ActionBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import {
-  formatDateTime,
-  formatStatusLabel,
-  formatVisibilityLabel,
-} from '@/lib/format';
+import { formatStatusLabel } from '@/lib/format';
 import type { QuestionGroupResponse } from '@/types/questionGroup';
 
 interface QuestionGroupCardProps {
@@ -57,25 +53,20 @@ export function QuestionGroupCard({
             {group.title || group.label || 'Nhóm câu hỏi'}
           </span>
           <Badge tone="blue">{group.questions.length} câu</Badge>
-          <Badge
-            tone={
-              group.status === 'ACTIVE'
-                ? 'success'
-                : group.status === 'DRAFT'
-                  ? 'warning'
-                  : 'neutral'
-            }
-          >
-            {formatStatusLabel(group.status)}
-          </Badge>
-          <Badge tone="neutral">
-            {formatVisibilityLabel(group.visibility)}
-          </Badge>
-          {(group.subject || group.grade) && (
-            <span className="text-[12px] text-[#5F6368]">
-              {[group.subject, group.grade && `Khối ${group.grade}`]
-                .filter(Boolean)
-                .join(' · ')}
+          {group.status !== 'ACTIVE' && (
+            <Badge tone={group.status === 'DRAFT' ? 'warning' : 'neutral'}>
+              {formatStatusLabel(group.status)}
+            </Badge>
+          )}
+          {(group.topic?.fullPath || group.subject || group.grade) && (
+            <span
+              className="truncate max-w-[300px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[11px] text-[#3C4043]"
+              title={group.topic?.fullPath || undefined}
+            >
+              {group.topic?.fullPath ||
+                [group.subject, group.grade && `Khối ${group.grade}`]
+                  .filter(Boolean)
+                  .join(' · ')}
             </span>
           )}
         </div>
@@ -162,30 +153,6 @@ export function QuestionGroupCard({
             )}
           </div>
         )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAECEF] bg-white px-4 py-2 text-[11px] text-[#5F6368]">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {group.topic && (
-            <span
-              className="truncate max-w-[360px] rounded-[4px] bg-[#F1F3F4] px-2 py-0.5 text-[#3C4043]"
-              title={group.topic.fullPath}
-            >
-              {group.topic.fullPath}
-            </span>
-          )}
-          {group.tags?.slice(0, 4).map((tag) => (
-            <span
-              key={tag}
-              className="rounded-[4px] border border-[#DADCE0] px-1.5 py-0.5 text-[#5F6368]"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-        <span className="text-[#80868B]">
-          Cập nhật: {formatDateTime(group.updatedAt)}
-        </span>
       </div>
     </Card>
   );
